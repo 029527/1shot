@@ -1,6 +1,6 @@
 cask "1shot" do
-  version "0.1.2"
-  sha256 "af61a3d7c9f6b063b57a269bd393ca18004a867a888c09f327588359eb3b8f60"
+  version "0.2.0"
+  sha256 "d57b459089d175dc2278a0b2ddd35142d49647ddda5e6eb158316b519e5f8f68"
 
   url "https://github.com/029527/1shot/releases/download/v#{version}/1shot-#{version}.zip"
   name "1shot"
