@@ -9,6 +9,14 @@ extension KeyboardShortcuts.Name {
     static let captureAndCopy = Self("captureAndCopy")
     /// 贴图：把剪贴板内容（或最近一次截图）贴到桌面，默认不设置。
     static let pinClipboard = Self("pinClipboard")
+    /// 截取光标所在的整块屏幕，立即完成，默认不设置。
+    static let captureFullScreen = Self("captureFullScreen")
+    /// 截取当前窗口，立即完成，默认不设置。
+    static let captureWindow = Self("captureWindow")
+    /// 用上一次框选的区域再截一次，立即完成，默认不设置。
+    static let captureLastRegion = Self("captureLastRegion")
+    /// 延时截图：倒计时结束后开始截图，默认不设置。
+    static let captureDelayed = Self("captureDelayed")
 }
 
 /// 截图模式。
@@ -121,6 +129,9 @@ enum Preferences {
         static let updatedFromVersion = "updatedFromVersion"
         static let showMenuBarIcon = "showMenuBarIcon"
         static let onboardingStage = "onboardingStage"
+        static let showThumbnail = "showThumbnail"
+        static let captureDelay = "captureDelay"
+        static let lastRegion = "lastRegion"
     }
 
     static var defaults: UserDefaults { .standard }
@@ -138,7 +149,41 @@ enum Preferences {
             Key.autoCheckUpdates: true,
             Key.autoInstallUpdates: true,
             Key.showMenuBarIcon: true,
+            // 已经点过「不再显示」完成提示的用户，不再默认弹出新的缩略图。
+            Key.showThumbnail: (defaults.object(forKey: Key.showToast) as? Bool) != false,
+            Key.captureDelay: CaptureCountdown.defaultSeconds,
         ])
+    }
+
+    /// 截图完成后在屏幕角落显示缩略图（默认开）。关掉时改为文字提示（见 `showToast`）。
+    static var showThumbnail: Bool {
+        get { defaults.bool(forKey: Key.showThumbnail) }
+        set { defaults.set(newValue, forKey: Key.showThumbnail) }
+    }
+
+    /// 延时截图等待的秒数。
+    static var captureDelay: Int {
+        get {
+            let value = defaults.integer(forKey: Key.captureDelay)
+            return value > 0 ? value : CaptureCountdown.defaultSeconds
+        }
+        set { defaults.set(newValue, forKey: Key.captureDelay) }
+    }
+
+    /// 上一次框选的区域（AppKit 全局坐标），「重复上次区域」用。
+    static var lastRegion: CGRect? {
+        get {
+            guard let string = defaults.string(forKey: Key.lastRegion) else { return nil }
+            let rect = NSRectFromString(string)
+            return rect.width >= 1 && rect.height >= 1 ? rect : nil
+        }
+        set {
+            if let newValue {
+                defaults.set(NSStringFromRect(newValue), forKey: Key.lastRegion)
+            } else {
+                defaults.removeObject(forKey: Key.lastRegion)
+            }
+        }
     }
 
     /// 使用指南显示到哪一步（见 `OnboardingWindowController.Stage`）。

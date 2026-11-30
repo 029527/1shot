@@ -217,6 +217,8 @@ final class OverlayController {
             }
         )
         guard let image else { return nil }
+        // 记下这次的选区，「重复上次区域」用。
+        Preferences.lastRegion = active.global
         return (image, active.global, active.display.geometry.scale)
     }
 

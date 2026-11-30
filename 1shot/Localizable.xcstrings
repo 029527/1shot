@@ -547,16 +547,6 @@
         }
       }
     },
-    "复制、保存后在选区附近短暂提示。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Briefly show a message near the selection after copying or saving."
-          }
-        }
-      }
-    },
     "复制、保存的是四周透明的 PNG；贴图和截图历史保留原图。": {
       "localizations": {
         "en": {
@@ -2443,6 +2433,186 @@
           "stringUnit": {
             "state": "translated",
             "value": "Screen Recording isn’t allowed yet, so 1shot can’t capture"
+          }
+        }
+      }
+    },
+    "没有找到可以截取的屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No screen found to capture"
+          }
+        }
+      }
+    },
+    "没有找到可以截取的窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No window found to capture"
+          }
+        }
+      }
+    },
+    "还没有可以重复的区域，先框选截一次图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No previous area yet. Capture a selection first."
+          }
+        }
+      }
+    },
+    "秒后截图\n再按一次快捷键取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "s until capture\nPress the shortcut again to cancel"
+          }
+        }
+      }
+    },
+    "截图缩略图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot thumbnail"
+          }
+        }
+      }
+    },
+    "截取整个屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture Entire Screen"
+          }
+        }
+      }
+    },
+    "截取当前窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture Current Window"
+          }
+        }
+      }
+    },
+    "重复上次区域": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture Previous Area"
+          }
+        }
+      }
+    },
+    "延时截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delayed Capture"
+          }
+        }
+      }
+    },
+    "不用框选，直接截下光标所在的整块屏幕。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures the whole screen under the pointer, with no selection step."
+          }
+        }
+      }
+    },
+    "不用框选，直接截下最前面的那个窗口。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures the frontmost window, with no selection step."
+          }
+        }
+      }
+    },
+    "用上一次框选的位置和大小再截一张。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures again using the position and size of your last selection."
+          }
+        }
+      }
+    },
+    "倒计时结束后开始截图，用来截鼠标悬停、菜单展开的画面；倒计时期间再按一次取消。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts capturing after a countdown, for hover states and open menus. Press again during the countdown to cancel."
+          }
+        }
+      }
+    },
+    "延时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delay"
+          }
+        }
+      }
+    },
+    "%lld 秒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        }
+      }
+    },
+    "完成后显示缩略图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show thumbnail after capture"
+          }
+        }
+      }
+    },
+    "截图完成后在屏幕右下角停留几秒：单击继续标注，拖到其他 App 直接发送，右键有更多操作。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays in the bottom-right corner for a few seconds after a capture: click to keep annotating, drag it into another app, right-click for more."
+          }
+        }
+      }
+    },
+    "没有显示缩略图时，复制、保存后在屏幕底部短暂提示。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the thumbnail is off, shows a brief message at the bottom of the screen after copying or saving."
           }
         }
       }

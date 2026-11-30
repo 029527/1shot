@@ -138,6 +138,7 @@ private struct GeneralPane: View {
     @AppStorage(Preferences.Key.showToast) private var showToast = true
     @AppStorage(Preferences.Key.keepHistory) private var keepHistory = true
     @AppStorage(Preferences.Key.showMenuBarIcon) private var showMenuBarIcon = true
+    @AppStorage(Preferences.Key.showThumbnail) private var showThumbnail = true
     @ObservedObject private var menuBarIcon = MenuBarIconStatus.shared
     @State private var hasScreenRecording = PermissionChecker.hasScreenRecordingAccess
 
@@ -224,10 +225,15 @@ private struct GeneralPane: View {
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                SettingRow(title: String(localized: "完成后显示缩略图"),
+                        detail: String(localized: "截图完成后在屏幕右下角停留几秒：单击继续标注，拖到其他 App 直接发送，右键有更多操作。")) {
+                    Toggle("", isOn: $showThumbnail).labelsHidden().toggleStyle(.switch)
+                }
                 SettingRow(title: String(localized: "显示完成提示"),
-                        detail: String(localized: "复制、保存后在选区附近短暂提示。")) {
+                        detail: String(localized: "没有显示缩略图时，复制、保存后在屏幕底部短暂提示。")) {
                     Toggle("", isOn: $showToast).labelsHidden().toggleStyle(.switch)
                 }
+                .disabled(showThumbnail)
             }
 
             Section {
@@ -273,6 +279,8 @@ private struct GeneralPane: View {
 // MARK: - 快捷键
 
 private struct ShortcutsPane: View {
+    @AppStorage(Preferences.Key.captureDelay) private var captureDelay = CaptureCountdown.defaultSeconds
+
     var body: some View {
         Form {
             PaneHeader(pane: .shortcuts)
@@ -289,6 +297,30 @@ private struct ShortcutsPane: View {
                 SettingRow(title: String(localized: "贴图"),
                         detail: String(localized: "把剪贴板里的图片、文字或链接贴到桌面；刚截的图贴回原位置。")) {
                     KeyboardShortcuts.Recorder(for: .pinClipboard)
+                }
+            }
+
+            Section {
+                SettingRow(title: String(localized: "截取整个屏幕"),
+                        detail: String(localized: "不用框选，直接截下光标所在的整块屏幕。")) {
+                    KeyboardShortcuts.Recorder(for: .captureFullScreen)
+                }
+                SettingRow(title: String(localized: "截取当前窗口"),
+                        detail: String(localized: "不用框选，直接截下最前面的那个窗口。")) {
+                    KeyboardShortcuts.Recorder(for: .captureWindow)
+                }
+                SettingRow(title: String(localized: "重复上次区域"),
+                        detail: String(localized: "用上一次框选的位置和大小再截一张。")) {
+                    KeyboardShortcuts.Recorder(for: .captureLastRegion)
+                }
+                SettingRow(title: String(localized: "延时截图"),
+                        detail: String(localized: "倒计时结束后开始截图，用来截鼠标悬停、菜单展开的画面；倒计时期间再按一次取消。")) {
+                    KeyboardShortcuts.Recorder(for: .captureDelayed)
+                }
+                Picker(String(localized: "延时"), selection: $captureDelay) {
+                    ForEach(CaptureCountdown.choices, id: \.self) { seconds in
+                        Text(String(localized: "\(seconds) 秒")).tag(seconds)
+                    }
                 }
             } footer: {
                 Text(String(localized: "点击右侧录制新的快捷键，点 ⓧ 清除。与其他 App 冲突时，请在其中一边改掉。"))

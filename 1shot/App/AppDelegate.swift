@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar = StatusBarController(actions: .init(
             capture: { [weak self] in self?.startCapture() },
             captureAndCopy: { [weak self] in self?.startCapture(mode: .quickCopy) },
+            captureInstant: { [weak self] in self?.startInstantCapture($0) },
+            captureDelayed: { [weak self] in self?.startDelayedCapture() },
             pinClipboard: { [weak self] in self?.pinClipboard() },
             checkForUpdates: { Task { await UpdateService.shared.check(userInitiated: true) } },
             openSaveDirectory: { [weak self] in self?.openSaveDirectory() },
@@ -42,6 +44,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         KeyboardShortcuts.onKeyDown(for: .pinClipboard) { [weak self] in
             self?.pinClipboard()
+        }
+        KeyboardShortcuts.onKeyDown(for: .captureFullScreen) { [weak self] in
+            self?.startInstantCapture(.fullScreen)
+        }
+        KeyboardShortcuts.onKeyDown(for: .captureWindow) { [weak self] in
+            self?.startInstantCapture(.frontWindow)
+        }
+        KeyboardShortcuts.onKeyDown(for: .captureLastRegion) { [weak self] in
+            self?.startInstantCapture(.lastRegion)
+        }
+        KeyboardShortcuts.onKeyDown(for: .captureDelayed) { [weak self] in
+            self?.startDelayedCapture()
         }
 
         settingsWindow.openHistory = { [weak self] in self?.historyWindow.show() }
@@ -102,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             LongScreenshotController.shared.finish()
             return
         }
+        CaptureCountdown.shared.cancel()
         guard !isCapturing else {
             Log.capture.notice("截图进行中，忽略快捷键")
             return
@@ -115,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        CaptureThumbnail.shared.dismiss(animated: false)
         isCapturing = true
         Task { @MainActor in
             do {
@@ -127,6 +143,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.capture.error("截图失败：\(error.localizedDescription, privacy: .public)")
                 presentError(error)
             }
+        }
+    }
+
+    /// 不框选、直接完成的截图：整块屏幕、当前窗口、上次的区域。按设置复制 / 保存。
+    func startInstantCapture(_ kind: InstantCapture) {
+        guard !LongScreenshotController.shared.isActive, !isCapturing, !overlay.isPresenting else {
+            Log.capture.notice("截图进行中，忽略快捷键")
+            return
+        }
+        guard PermissionChecker.hasScreenRecordingAccess else {
+            onboarding.show()
+            return
+        }
+        CaptureCountdown.shared.cancel()
+        CaptureThumbnail.shared.dismiss(animated: false)
+
+        // 快捷键不会切换前台 App：此刻最前面的就是用户正在用的那个。
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let mouse = NSEvent.mouseLocation
+        isCapturing = true
+        Task { @MainActor in
+            defer { isCapturing = false }
+            do {
+                let result = try await captureService.captureAllScreens()
+                let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
+                let windows = result.windows.windows
+                    .filter { $0.layer >= 0 && $0.layer < dockLevel }
+                    .map { (frame: result.converter.appKitRect(fromCG: $0.frame), pid: $0.ownerPID) }
+                let target = InstantCapture.target(
+                    for: kind, screens: result.displays.map(\.geometry.frame), windows: windows,
+                    frontPID: frontPID, mouse: mouse, lastRegion: Preferences.lastRegion
+                )
+                guard let target, result.displays.indices.contains(target.screen) else {
+                    Toast.shared.show(kind.failureMessage, near: CGRect(origin: mouse, size: .zero))
+                    return
+                }
+                let display = result.displays[target.screen]
+                let local = display.geometry.localRect(fromGlobal: target.rect)
+                guard let image = ImageExporter.compose(image: display.image, geometry: display.geometry, selection: local)
+                else { return }
+                Log.capture.notice("直接截图：\(image.width, privacy: .public) × \(image.height, privacy: .public) px")
+                OutputPipeline.deliver(image, anchor: target.rect, scale: display.geometry.scale)
+            } catch {
+                Log.capture.error("截图失败：\(error.localizedDescription, privacy: .public)")
+                presentError(error)
+            }
+        }
+    }
+
+    /// 延时截图：倒计时结束后开始普通截图；倒计时期间再按一次取消。
+    func startDelayedCapture() {
+        if CaptureCountdown.shared.isRunning {
+            CaptureCountdown.shared.cancel()
+            return
+        }
+        guard !LongScreenshotController.shared.isActive, !isCapturing, !overlay.isPresenting else { return }
+        guard PermissionChecker.hasScreenRecordingAccess else {
+            onboarding.show()
+            return
+        }
+        CaptureCountdown.shared.start(seconds: Preferences.captureDelay) { [weak self] in
+            self?.startCapture()
         }
     }
 

@@ -26,7 +26,7 @@ final class LocalizationTests: XCTestCase {
         let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL)) as? [String: Any]
         let strings = try XCTUnwrap(catalog?["strings"] as? [String: Any])
 
-        let integerExpressions: Set<String> = ["HistoryStore.defaultLimit", "store.limit", "store.items.count"]
+        let integerExpressions: Set<String> = ["HistoryStore.defaultLimit", "store.limit", "store.items.count", "seconds"]
         let pattern = try NSRegularExpression(pattern: #"String\(localized: "((?:[^"\\]|\\.)*)"\)"#)
         var missing: [String] = []
         let files = FileManager.default.enumerator(at: root.appendingPathComponent("1shot"), includingPropertiesForKeys: nil)

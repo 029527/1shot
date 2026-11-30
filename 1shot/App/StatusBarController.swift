@@ -26,6 +26,8 @@ final class StatusBarController: NSObject {
     struct Actions {
         var capture: () -> Void
         var captureAndCopy: () -> Void
+        var captureInstant: (InstantCapture) -> Void
+        var captureDelayed: () -> Void
         var pinClipboard: () -> Void
         var checkForUpdates: () -> Void
         var openSaveDirectory: () -> Void
@@ -185,6 +187,28 @@ final class StatusBarController: NSObject {
         quick.setShortcut(for: .captureAndCopy)
         menu.addItem(quick)
 
+        let fullScreen = NSMenuItem(title: String(localized: "截取整个屏幕"), action: #selector(fullScreenClicked), keyEquivalent: "")
+        fullScreen.target = self
+        fullScreen.setShortcut(for: .captureFullScreen)
+        menu.addItem(fullScreen)
+
+        let window = NSMenuItem(title: String(localized: "截取当前窗口"), action: #selector(windowClicked), keyEquivalent: "")
+        window.target = self
+        window.setShortcut(for: .captureWindow)
+        menu.addItem(window)
+
+        let lastRegion = NSMenuItem(title: String(localized: "重复上次区域"), action: #selector(lastRegionClicked), keyEquivalent: "")
+        lastRegion.target = self
+        lastRegion.setShortcut(for: .captureLastRegion)
+        menu.addItem(lastRegion)
+
+        let delayed = NSMenuItem(title: String(localized: "延时截图"), action: #selector(delayedClicked), keyEquivalent: "")
+        delayed.target = self
+        delayed.setShortcut(for: .captureDelayed)
+        menu.addItem(delayed)
+
+        menu.addItem(.separator())
+
         let pin = NSMenuItem(title: String(localized: "贴图（剪贴板）"), action: #selector(pinClicked), keyEquivalent: "")
         pin.target = self
         pin.setShortcut(for: .pinClipboard)
@@ -236,6 +260,23 @@ final class StatusBarController: NSObject {
         DispatchQueue.main.async { [actions] in actions.captureAndCopy() }
     }
 
+    // 等菜单完全收起后再截，免得把菜单截进去；「当前窗口」此时也已经回到用户原来的 App。
+    @objc private func fullScreenClicked() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [actions] in actions.captureInstant(.fullScreen) }
+    }
+
+    @objc private func windowClicked() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [actions] in actions.captureInstant(.frontWindow) }
+    }
+
+    @objc private func lastRegionClicked() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [actions] in actions.captureInstant(.lastRegion) }
+    }
+
+    @objc private func delayedClicked() {
+        DispatchQueue.main.async { [actions] in actions.captureDelayed() }
+    }
+
     @objc private func pinClicked() {
         // 等菜单完全收起后再执行：菜单还在收起时激活 App 会失败，窗口会被压在其他 App 后面。
         DispatchQueue.main.async { [actions] in actions.pinClipboard() }
@@ -274,6 +315,9 @@ extension StatusBarController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(restorePinClicked) {
             return PinManager.shared.canRestoreClosed
+        }
+        if menuItem.action == #selector(lastRegionClicked) {
+            return Preferences.lastRegion != nil
         }
         return true
     }

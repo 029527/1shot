@@ -162,6 +162,100 @@ final class InteractionPolishTests: XCTestCase {
         XCTAssertNil(state.previewURL)
     }
 
+    // MARK: 直接截图（整屏 / 当前窗口 / 上次区域）
+
+    private let screens = [CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: 1000, y: 0, width: 1920, height: 1080)]
+
+    func testFullScreenUsesScreenUnderPointer() throws {
+        let target = try XCTUnwrap(InstantCapture.target(for: .fullScreen, screens: screens, windows: [], frontPID: nil,
+                                                         mouse: CGPoint(x: 1500, y: 300), lastRegion: nil))
+        XCTAssertEqual(target.screen, 1)
+        XCTAssertEqual(target.rect, screens[1])
+        // 光标在所有屏幕外面（屏幕边缘）：取最近的一块。
+        let near = try XCTUnwrap(InstantCapture.target(for: .fullScreen, screens: screens, windows: [], frontPID: nil,
+                                                       mouse: CGPoint(x: -5, y: 900), lastRegion: nil))
+        XCTAssertEqual(near.screen, 0)
+    }
+
+    func testFrontWindowPrefersFrontmostAppAndClipsToOneScreen() throws {
+        let windows: [(frame: CGRect, pid: pid_t)] = [
+            (CGRect(x: 50, y: 50, width: 100, height: 100), 7),      // 别的 App 的浮动面板在最上面
+            (CGRect(x: 800, y: 100, width: 600, height: 400), 42),   // 当前 App 的窗口，跨两块屏
+            (CGRect(x: 0, y: 0, width: 500, height: 500), 42),
+        ]
+        let target = try XCTUnwrap(InstantCapture.target(for: .frontWindow, screens: screens, windows: windows, frontPID: 42,
+                                                         mouse: .zero, lastRegion: nil))
+        XCTAssertEqual(target.screen, 1, "取重叠面积大的那块屏")
+        XCTAssertEqual(target.rect, CGRect(x: 1000, y: 100, width: 400, height: 400))
+        // 最前面的 App 没有窗口：取最上面的那个。
+        let fallback = try XCTUnwrap(InstantCapture.target(for: .frontWindow, screens: screens, windows: windows, frontPID: 99,
+                                                           mouse: .zero, lastRegion: nil))
+        XCTAssertEqual(fallback.rect, windows[0].frame)
+        XCTAssertNil(InstantCapture.target(for: .frontWindow, screens: screens, windows: [], frontPID: 42,
+                                           mouse: .zero, lastRegion: nil))
+    }
+
+    func testLastRegionNeedsAPreviousSelectionStillOnScreen() throws {
+        XCTAssertNil(InstantCapture.target(for: .lastRegion, screens: screens, windows: [], frontPID: nil,
+                                           mouse: .zero, lastRegion: nil))
+        let region = CGRect(x: 100, y: 100, width: 300, height: 200)
+        let target = try XCTUnwrap(InstantCapture.target(for: .lastRegion, screens: screens, windows: [], frontPID: nil,
+                                                         mouse: .zero, lastRegion: region))
+        XCTAssertEqual(target.rect, region)
+        // 上次的区域在已经拔掉的显示器上。
+        XCTAssertNil(InstantCapture.target(for: .lastRegion, screens: [screens[0]], windows: [], frontPID: nil,
+                                           mouse: .zero, lastRegion: CGRect(x: 2000, y: 100, width: 300, height: 200)))
+    }
+
+    func testLastRegionPreferenceRoundTrips() {
+        let key = Preferences.Key.lastRegion
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        Preferences.lastRegion = CGRect(x: 10.5, y: 20, width: 300, height: 200)
+        XCTAssertEqual(Preferences.lastRegion, CGRect(x: 10.5, y: 20, width: 300, height: 200))
+        Preferences.lastRegion = nil
+        XCTAssertNil(Preferences.lastRegion)
+    }
+
+    // MARK: 角落缩略图
+
+    func testThumbnailFitsImageAndSitsInBottomRightCorner() {
+        // 大图：等比缩进最大尺寸。
+        XCTAssertEqual(CaptureThumbnail.imageSize(for: CGSize(width: 1600, height: 1000)), CGSize(width: 200, height: 125))
+        // 长截图：按高度缩，宽度不小于最小值。
+        XCTAssertEqual(CaptureThumbnail.imageSize(for: CGSize(width: 400, height: 4000)),
+                       CGSize(width: CaptureThumbnail.minImageSize.width, height: 130))
+        // 很小的图不放大，但卡片不小于最小尺寸。
+        XCTAssertEqual(CaptureThumbnail.imageSize(for: CGSize(width: 20, height: 10)), CaptureThumbnail.minImageSize)
+
+        let card = CaptureThumbnail.cardSize(imageSize: CGSize(width: 200, height: 125), hasCaption: true)
+        XCTAssertEqual(card, CGSize(width: 212, height: 157))
+        let visible = CGRect(x: 1000, y: 70, width: 1920, height: 1000)
+        let frame = CaptureThumbnail.frame(cardSize: card, visibleFrame: visible)
+        XCTAssertEqual(frame.maxX, visible.maxX - CaptureThumbnail.margin)
+        XCTAssertEqual(frame.minY, visible.minY + CaptureThumbnail.margin)
+    }
+
+    func testThumbnailShowsAndDismisses() {
+        let image = image(width: 400, height: 240)
+        CaptureThumbnail.shared.show(.init(output: image, original: image, anchor: CGRect(x: 300, y: 300, width: 200, height: 120),
+                                           scale: 2, fileURL: nil, isSaved: false, message: "已复制"))
+        XCTAssertTrue(CaptureThumbnail.shared.isVisible)
+        XCTAssertNotNil(CaptureThumbnail.shared.item)
+        CaptureThumbnail.shared.dismiss(animated: false)
+        XCTAssertFalse(CaptureThumbnail.shared.isVisible)
+        XCTAssertNil(CaptureThumbnail.shared.item)
+    }
+
+    func testTemporaryFileForDraggingKeepsOnlyLatest() throws {
+        let first = try XCTUnwrap(CaptureThumbnail.writeTemporaryFile(png: Data([1, 2, 3]), date: Date(timeIntervalSince1970: 0)))
+        let second = try XCTUnwrap(CaptureThumbnail.writeTemporaryFile(png: Data([4, 5]), date: Date(timeIntervalSince1970: 100)))
+        defer { try? FileManager.default.removeItem(at: second.deletingLastPathComponent()) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertEqual(try Data(contentsOf: second), Data([4, 5]))
+        XCTAssertEqual(second.pathExtension, "png")
+    }
+
     // MARK: 完成提示
 
     func testToastSitsAtBottomCenterOfVisibleFrame() {
