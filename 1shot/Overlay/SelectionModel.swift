@@ -73,7 +73,9 @@ struct SelectionModel {
         case none
         /// 已按下，还没超过拖动阈值。
         case pressing(start: CGPoint, screen: Int)
-        case creating(anchor: CGPoint, screen: Int)
+        /// 正在拖出选区：`anchor` 是起点，`current` 是光标拖到的一角（已限制在屏幕内），
+        /// `last` 是上一次的光标位置（按住空格平移时用来算位移）。
+        case creating(anchor: CGPoint, current: CGPoint, last: CGPoint, screen: Int)
         case moving(start: CGPoint, original: CGRect)
         case resizing(handle: SelectionHandle, start: CGPoint, original: CGRect)
     }
@@ -184,22 +186,38 @@ struct SelectionModel {
         }
     }
 
-    mutating func mouseDragged(to point: CGPoint) {
+    /// `square`：按住 ⇧，拖出正方形。`moving`：按住空格，平移正在拖出的选区（大小不变）。
+    /// 两者只在拖出新选区时有效。
+    mutating func mouseDragged(to point: CGPoint, square: Bool = false, moving: Bool = false) {
         switch interaction {
         case .none:
             break
 
         case .pressing(let start, let screen):
             guard hypot(point.x - start.x, point.y - start.y) >= Self.dragThreshold else { return }
-            interaction = .creating(anchor: start, screen: screen)
             state = .dragging
             hoverRect = nil
             hoverScreenIndex = nil
             selectionScreenIndex = screen
-            selection = Self.rect(from: start, to: clamp(point, toScreen: screen))
+            let corner = Self.corner(from: start, toward: clamp(point, toScreen: screen), square: square,
+                                     within: screens[screen].frame)
+            interaction = .creating(anchor: start, current: corner, last: point, screen: screen)
+            selection = Self.rect(from: start, to: corner)
 
-        case .creating(let anchor, let screen):
-            selection = Self.rect(from: anchor, to: clamp(point, toScreen: screen))
+        case .creating(var anchor, var current, let last, let screen):
+            let frame = screens[screen].frame
+            if moving {
+                // 整体平移，不超出屏幕。
+                let rect = Self.rect(from: anchor, to: current)
+                let moved = Self.keep(rect.offsetBy(dx: point.x - last.x, dy: point.y - last.y), inside: frame)
+                let dx = moved.minX - rect.minX, dy = moved.minY - rect.minY
+                anchor = CGPoint(x: anchor.x + dx, y: anchor.y + dy)
+                current = CGPoint(x: current.x + dx, y: current.y + dy)
+            } else {
+                current = Self.corner(from: anchor, toward: clamp(point, toScreen: screen), square: square, within: frame)
+            }
+            interaction = .creating(anchor: anchor, current: current, last: point, screen: screen)
+            selection = Self.rect(from: anchor, to: current)
 
         case .moving(let start, let original):
             guard let index = selectionScreenIndex else { return }
@@ -238,6 +256,24 @@ struct SelectionModel {
         case .moving, .resizing, .none:
             break
         }
+    }
+
+    /// 悬停时按 Enter：把高亮的窗口（或整块屏幕）作为选区，效果同单击。返回是否选中了。
+    @discardableResult
+    mutating func selectHovered() -> Bool {
+        guard state == .hovering, interaction == .none, let hoverRect else { return false }
+        selection = hoverRect
+        selectionScreenIndex = hoverScreenIndex
+        self.hoverRect = nil
+        hoverScreenIndex = nil
+        state = .selected
+        return true
+    }
+
+    /// 正在拖出新的选区。
+    var isCreating: Bool {
+        if case .creating = interaction { return true }
+        return false
     }
 
     /// 右键：有选区但没有标注时取消选区；没有选区时退出截图。
@@ -327,6 +363,17 @@ struct SelectionModel {
         let frame = screens[index].frame
         return CGPoint(x: min(max(point.x, frame.minX), frame.maxX),
                        y: min(max(point.y, frame.minY), frame.maxY))
+    }
+
+    /// 拖出选区时光标对应的那一角。`square` 时取较长边做正方形，方向跟随拖动方向，
+    /// 边长不超过 `bounds` 里剩下的空间。
+    static func corner(from anchor: CGPoint, toward point: CGPoint, square: Bool, within bounds: CGRect) -> CGPoint {
+        guard square else { return point }
+        let dx = point.x - anchor.x, dy = point.y - anchor.y
+        let roomX = dx < 0 ? anchor.x - bounds.minX : bounds.maxX - anchor.x
+        let roomY = dy < 0 ? anchor.y - bounds.minY : bounds.maxY - anchor.y
+        let side = max(0, min(max(abs(dx), abs(dy)), roomX, roomY))
+        return CGPoint(x: anchor.x + (dx < 0 ? -side : side), y: anchor.y + (dy < 0 ? -side : side))
     }
 
     static func rect(from a: CGPoint, to b: CGPoint) -> CGRect {

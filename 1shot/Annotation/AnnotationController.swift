@@ -159,10 +159,12 @@ final class AnnotationController {
     @discardableResult
     func configureStylePanel(in host: NSView) -> Bool {
         let panelTool: AnnotationTool
-        let panelStyle: ToolStyle
+        var panelStyle: ToolStyle
         if let shape = selectedShape {
             panelTool = shape.tool
             panelStyle = shape.style
+            // 图形本身只存颜色：「更多颜色」色块显示这个工具记着的那个。
+            if panelStyle.customColor == nil { panelStyle.customColor = styles.style(for: shape.tool).customColor }
         } else if let tool {
             panelTool = tool
             panelStyle = styles.style(for: tool)
@@ -201,7 +203,7 @@ final class AnnotationController {
             if let existing = currentWatermark {
                 // 已有水印：属性条显示它的文字、不透明度、颜色，直接修改它。
                 var style = styles.style(for: .watermark)
-                style.colorIndex = existing.style.colorIndex
+                style.setColor(existing.color)
                 style.options.text = existing.text
                 style.options.amount = existing.opacity
                 styles.setStyle(style, for: .watermark)
@@ -550,6 +552,27 @@ final class AnnotationController {
     }
 }
 
+extension AnnotationController {
+    /// 滚轮调粗细 / 字号：作用于选中的图形，否则作用于当前工具。返回是否变了。
+    @discardableResult
+    func stepSize(by steps: Int) -> Bool {
+        let current: ToolStyle
+        let sizedTool: AnnotationTool
+        if let shape = selectedShape {
+            (current, sizedTool) = (shape.style, shape.tool)
+        } else if let tool, let style = currentStyle {
+            (current, sizedTool) = (style, tool)
+        } else {
+            return false
+        }
+        guard sizedTool.usesSize(current.options) else { return false }
+        let level = current.size.stepped(by: steps)
+        guard level != current.size else { return false }
+        stylePanel(stylePanel, didSelect: level)
+        return true
+    }
+}
+
 extension AnnotationController: StylePanelDelegate {
     func stylePanel(_ panel: StylePanelView, didSelect size: SizeLevel) {
         if let shape = selectedShape {
@@ -566,14 +589,33 @@ extension AnnotationController: StylePanelDelegate {
     }
 
     func stylePanel(_ panel: StylePanelView, didSelectColorAt index: Int) {
+        changeColor { $0.colorIndex = index }
+    }
+
+    func stylePanel(_ panel: StylePanelView, didSelectCustomColor color: PaletteColor) {
+        // 选中图形改色时也记到它的工具上，下次打开色块还是这个颜色。
+        if let shape = selectedShape, shape.tool != tool {
+            var remembered = styles.style(for: shape.tool)
+            remembered.customColor = color
+            styles.setStyle(remembered, for: shape.tool)
+        }
+        changeColor {
+            $0.colorIndex = Palette.customIndex
+            $0.customColor = color
+        }
+    }
+
+    private func changeColor(_ update: (inout ToolStyle) -> Void) {
         if let shape = selectedShape {
             var style = shape.style
-            style.colorIndex = index
+            // 图形本身只存颜色：带上这个工具记着的「更多颜色」，换回预设后色块还在。
+            if style.customColor == nil { style.customColor = styles.style(for: shape.tool).customColor }
+            update(&style)
             restyleSelected(style)
             return
         }
         guard let tool, var style = currentStyle else { return }
-        style.colorIndex = index
+        update(&style)
         styles.setStyle(style, for: tool)
         if tool == .text { textEditor.update(style: style) }
         if tool == .watermark { applyWatermark(style) }
@@ -606,6 +648,7 @@ extension AnnotationController: StylePanelDelegate {
             var toolStyle = styles.style(for: tool)
             toolStyle.size = style.size
             toolStyle.colorIndex = style.colorIndex
+            if let custom = style.customColor { toolStyle.customColor = custom }
             let text = toolStyle.options.text
             toolStyle.options = style.options
             toolStyle.options.text = text

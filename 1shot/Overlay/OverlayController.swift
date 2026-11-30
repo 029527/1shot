@@ -39,6 +39,11 @@ final class OverlayController {
     private var feedbackResetWork: DispatchWorkItem?
     private var currentColor: PixelColor?
 
+    /// 拖出选区时按住了空格：平移选区而不是改大小。
+    private var isSpaceDown = false
+    /// 滚轮调粗细的累计量。
+    private var sizeScroll = ScrollStepper()
+
     init() {
         toolbar.delegate = self
         toolbar.isHidden = true
@@ -91,6 +96,8 @@ final class OverlayController {
         self.capture = capture
         self.mode = mode
         isPresenting = true
+        isSpaceDown = false
+        sizeScroll.reset()
         shiftTogglePending = false
         magnifierFeedback = nil
 
@@ -568,7 +575,9 @@ extension OverlayController: OverlayViewDelegate {
             _ = annotations.editDragged(to: local, constrain: modifiers.contains(.shift))
             return
         }
-        model?.mouseDragged(to: point)
+        // 拖出选区时按着 ⇧ 是画正方形，不算「单独按一下 ⇧」。
+        if modifiers.contains(.shift) { shiftTogglePending = false }
+        model?.mouseDragged(to: point, square: modifiers.contains(.shift), moving: isSpaceDown)
         render()
         updateCursor()
     }
@@ -587,6 +596,7 @@ extension OverlayController: OverlayViewDelegate {
             return
         }
         model?.mouseUp(at: point)
+        isSpaceDown = false
         // 「截图并复制」：选区一确定就完成。
         if let state = model?.state, mode.finishesOnSelection(state) {
             finish()
@@ -648,7 +658,15 @@ extension OverlayController: OverlayViewDelegate {
         case KeyCode.returnKey, KeyCode.keypadEnter:
             if model?.selection != nil, model?.state == .selected || model?.state == .annotating {
                 finish()
+            } else if model?.selectHovered() == true {
+                // 还没框选：直接截取高亮的窗口（或整块屏幕）。
+                Log.overlay.notice("Enter：截取高亮区域")
+                finish()
             }
+            return true
+        case KeyCode.space where event.modifierFlags.isDisjoint(with: [.command, .control, .option]):
+            // 拖出选区的过程中按住空格：平移选区。其他时候空格不做事（也不发出提示音）。
+            if model?.isCreating == true { isSpaceDown = true }
             return true
         case KeyCode.leftArrow: model?.nudge(dx: -step, dy: 0)
         case KeyCode.rightArrow: model?.nudge(dx: step, dy: 0)
@@ -671,10 +689,32 @@ extension OverlayController: OverlayViewDelegate {
         return true
     }
 
+    func overlayView(_ view: OverlayView, keyUp event: NSEvent) {
+        if event.keyCode == KeyCode.space { isSpaceDown = false }
+    }
+
+    /// 选着工具或选中了图形时，滚轮调粗细 / 字号（往上更粗）。
+    func overlayView(_ view: OverlayView, scrollWheel event: NSEvent) -> Bool {
+        guard let model, model.state == .selected || model.state == .annotating,
+              annotations.tool != nil || annotations.selectedShape != nil,
+              !annotations.isDrawing, !annotations.isEditingShape else { return false }
+        let steps = sizeScroll.steps(deltaY: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas,
+                                     invertedFromDevice: event.isDirectionInvertedFromDevice)
+        if steps != 0 { annotations.stepSize(by: steps) }
+        return true
+    }
+
     func overlayView(_ view: OverlayView, flagsChanged event: NSEvent) {
         // 单独按一下 ⇧（中间没有按别的键）切换颜色格式；⇧ + 方向键不切换。
         let shiftDown = event.modifierFlags.contains(.shift)
         annotations.constrainChanged(shiftDown)
+        // 正在拖出选区：按下 / 松开 ⇧ 立即切换正方形。
+        if model?.isCreating == true {
+            shiftTogglePending = false
+            model?.mouseDragged(to: mouse, square: shiftDown, moving: isSpaceDown)
+            render()
+            return
+        }
         let isShiftKey = event.keyCode == 56 || event.keyCode == 60
         guard isShiftKey else {
             shiftTogglePending = false

@@ -51,6 +51,117 @@ final class InteractionPolishTests: XCTestCase {
         XCTAssertEqual(toolbar.tip(for: .done), "关闭贴图")
     }
 
+    // MARK: 滚轮调粗细
+
+    func testWheelStepsOneLevelPerNotchInPhysicalDirection() {
+        var stepper = ScrollStepper()
+        XCTAssertEqual(stepper.steps(deltaY: 1, precise: false, invertedFromDevice: false), 1, "往上滚：变粗")
+        XCTAssertEqual(stepper.steps(deltaY: -1, precise: false, invertedFromDevice: false), -1)
+        XCTAssertEqual(stepper.steps(deltaY: -1, precise: false, invertedFromDevice: true), 1, "自然滚动：方向按物理方向")
+        XCTAssertEqual(stepper.steps(deltaY: 9, precise: false, invertedFromDevice: false), 1, "带加速的一格也只走一档")
+    }
+
+    func testTrackpadAccumulatesBeforeStepping() {
+        var stepper = ScrollStepper()
+        var total = 0
+        for _ in 0..<5 { total += stepper.steps(deltaY: 10, precise: true, invertedFromDevice: false) }
+        XCTAssertEqual(total, 1, "滑过 50pt：只走一档")
+        XCTAssertEqual(stepper.steps(deltaY: -25, precise: true, invertedFromDevice: false), 0, "换方向从头累计")
+        XCTAssertEqual(stepper.steps(deltaY: -10, precise: true, invertedFromDevice: false), -1)
+    }
+
+    func testSizeLevelSteppingStopsAtEnds() {
+        XCTAssertEqual(SizeLevel.medium.stepped(by: 1), .large)
+        XCTAssertEqual(SizeLevel.large.stepped(by: 1), .large)
+        XCTAssertEqual(SizeLevel.small.stepped(by: -1), .small)
+    }
+
+    func testScrollChangesSizeOfToolAndSelectedShape() throws {
+        let testDefaults = TestDefaults()
+        defer { testDefaults.cleanUp() }
+        let controller = AnnotationController(styles: StyleStore(defaults: testDefaults.defaults))
+        defer { controller.reset() }
+        XCTAssertFalse(controller.stepSize(by: 1), "没选工具：不处理")
+        controller.toggle(.rectangle)
+        XCTAssertTrue(controller.stepSize(by: 1))
+        XCTAssertEqual(controller.currentStyle?.size, .large)
+        XCTAssertFalse(controller.stepSize(by: 1), "已经最粗")
+        controller.toggle(.spotlight)
+        XCTAssertFalse(controller.stepSize(by: -1), "高亮没有粗细")
+    }
+
+    // MARK: 更多颜色
+
+    func testCustomColorRoundTripsThroughStyleAndStore() {
+        let testDefaults = TestDefaults()
+        defer { testDefaults.cleanUp() }
+        let store = StyleStore(defaults: testDefaults.defaults)
+        var style = store.style(for: .arrow)
+        XCTAssertNil(style.customColor)
+        let teal = PaletteColor(0x1ABC9C)
+        style.setColor(teal)
+        XCTAssertEqual(style.colorIndex, Palette.customIndex)
+        XCTAssertEqual(style.color, teal)
+        store.setStyle(style, for: .arrow)
+        XCTAssertEqual(store.style(for: .arrow).color, teal)
+
+        // 换回预设颜色：自定义的那个还记着。
+        style.setColor(Palette.colors[4])
+        XCTAssertEqual(style.colorIndex, 4)
+        XCTAssertEqual(style.customColor, teal)
+
+        // 图形反推样式：不在预设里的颜色算「更多颜色」。
+        let shape = RectangleShape(rect: CGRect(x: 0, y: 0, width: 10, height: 10), color: teal, lineWidth: 4)
+        XCTAssertEqual(shape.style.colorIndex, Palette.customIndex)
+        XCTAssertEqual(shape.restyled(shape.style).style.color, teal)
+    }
+
+    func testPickingCustomColorAppliesToToolAndSelectedShape() throws {
+        let testDefaults = TestDefaults()
+        defer { testDefaults.cleanUp() }
+        let controller = AnnotationController(styles: StyleStore(defaults: testDefaults.defaults))
+        defer { controller.reset() }
+        let pink = Palette.extended[9]
+        controller.toggle(.rectangle)
+        controller.stylePanel(controller.stylePanel, didSelectCustomColor: pink)
+        XCTAssertEqual(controller.currentStyle?.color, pink)
+    }
+
+    func testExtendedPaletteAndGridHitTesting() {
+        XCTAssertEqual(Palette.extended.count, 50)
+        XCTAssertEqual(Set(Palette.extended).count, 50, "没有重复的颜色")
+        XCTAssertEqual(PaletteColor(Palette.extended[13].hex), Palette.extended[13], "可以按 0xRRGGBB 存取")
+        for index in [0, 9, 10, 49] {
+            let frame = ColorGridView.cellFrame(at: index)
+            XCTAssertEqual(ColorGridView.index(at: CGPoint(x: frame.midX, y: frame.midY)), index)
+        }
+        XCTAssertNil(ColorGridView.index(at: CGPoint(x: 1, y: 1)), "边距里不算")
+        XCTAssertNil(ColorGridView.index(at: CGPoint(x: ColorGridView.size.width + 5, y: 20)))
+    }
+
+    func testColorGridOpensBelowBarOrFlipsAbove() {
+        let size = ColorGridView.size
+        let bar = CGRect(x: 400, y: 300, width: 300, height: 36)
+        let button = CGRect(x: 660, y: 305, width: 26, height: 26)
+        XCTAssertEqual(ColorGridPopup.frame(size: size, button: button, bar: bar, screen: screen).maxY, bar.minY - 6)
+        let low = CGRect(x: 400, y: 20, width: 300, height: 36)
+        XCTAssertEqual(ColorGridPopup.frame(size: size, button: button, bar: low, screen: screen).minY, low.maxY + 6)
+    }
+
+    // MARK: 历史预览
+
+    func testSpaceTogglesPreviewOfHoveredItem() {
+        let state = HistoryPreviewState()
+        XCTAssertFalse(state.togglePreview(), "光标下没有截图：不处理")
+        let url = URL(fileURLWithPath: "/tmp/a.png")
+        state.hoveredURL = url
+        XCTAssertTrue(state.togglePreview())
+        XCTAssertEqual(state.previewURL, url)
+        state.hoveredURL = nil
+        XCTAssertTrue(state.togglePreview(), "正在预览：再按空格关闭")
+        XCTAssertNil(state.previewURL)
+    }
+
     // MARK: 完成提示
 
     func testToastSitsAtBottomCenterOfVisibleFrame() {

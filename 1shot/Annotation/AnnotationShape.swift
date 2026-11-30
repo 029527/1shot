@@ -15,6 +15,18 @@ struct PaletteColor: Equatable, Hashable {
         green = CGFloat((hex >> 8) & 0xFF) / 255
         blue = CGFloat(hex & 0xFF) / 255
     }
+
+    /// 各分量取整到 8 位，和 `init(_ hex:)` 得到的值可以直接比较。
+    init(red: CGFloat, green: CGFloat, blue: CGFloat) {
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((min(max(value, 0), 1) * 255).rounded()) }
+        self.init(byte(red) << 16 | byte(green) << 8 | byte(blue))
+    }
+
+    /// 0xRRGGBB。
+    var hex: UInt32 {
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((min(max(value, 0), 1) * 255).rounded()) }
+        return byte(red) << 16 | byte(green) << 8 | byte(blue)
+    }
 }
 
 /// 绘制标注时需要的外部资源。
@@ -60,8 +72,9 @@ extension ToolStyle {
     /// 由图形的实际数值反推档位和颜色序号（属性条回显用）。
     static func matching(value: CGFloat, in levels: [CGFloat], color: PaletteColor?) -> ToolStyle {
         let index = levels.indices.min { abs(levels[$0] - value) < abs(levels[$1] - value) } ?? 1
-        let colorIndex = color.flatMap { Palette.colors.firstIndex(of: $0) } ?? Palette.defaultIndex
-        return ToolStyle(size: SizeLevel(rawValue: index) ?? .medium, colorIndex: colorIndex)
+        var style = ToolStyle(size: SizeLevel(rawValue: index) ?? .medium, colorIndex: Palette.defaultIndex)
+        if let color { style.setColor(color) }
+        return style
     }
 }
 
@@ -764,7 +777,8 @@ extension SpotlightShape {
 extension WatermarkShape {
     var tool: AnnotationTool { .watermark }
     var style: ToolStyle {
-        var style = ToolStyle(size: .medium, colorIndex: Palette.colors.firstIndex(of: color) ?? 6)
+        var style = ToolStyle(size: .medium, colorIndex: 6)
+        style.setColor(color)
         style.options.text = text
         style.options.amount = opacity
         return style

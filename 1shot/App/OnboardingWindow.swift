@@ -186,7 +186,7 @@ private struct OnboardingView: View {
 
     private static let basics: [(String, String)] = [
         (String(localized: "单击"), String(localized: "截取光标下高亮的窗口")),
-        (String(localized: "拖动"), String(localized: "框选任意区域，松开后还能拖边角调整")),
+        (String(localized: "拖动"), String(localized: "框选任意区域（按住 ⇧ 是正方形，按住空格可以挪动），松开后还能拖边角调整")),
         (String(localized: "Enter / 双击"), String(localized: "完成：复制到剪贴板并保存")),
         ("Esc", String(localized: "取消截图")),
         (String(localized: "右键"), String(localized: "退回上一步：取消选区，再按一次退出")),

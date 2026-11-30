@@ -4,11 +4,13 @@ import AppKit
 protocol StylePanelDelegate: AnyObject {
     func stylePanel(_ panel: StylePanelView, didSelect size: SizeLevel)
     func stylePanel(_ panel: StylePanelView, didSelectColorAt index: Int)
+    /// 从「更多颜色」里选了一个颜色。
+    func stylePanel(_ panel: StylePanelView, didSelectCustomColor color: PaletteColor)
     func stylePanel(_ panel: StylePanelView, didChange options: ToolOptions)
 }
 
 /// 工具栏旁边的属性条，按工具显示不同的控件：
-/// - 普通工具：3 档粗细（文字为字号）+ 8 个颜色
+/// - 普通工具：3 档粗细（文字为字号）+ 8 个颜色 + 「更多颜色」
 /// - 高亮：形状（矩形 / 椭圆 / 圆角矩形）+ 不透明度
 /// - 马赛克：效果（像素化 / 模糊）+ 方式（画笔 / 框选）+ 画笔粗细 + 强度
 /// - 水印：文字 + 不透明度 + 颜色
@@ -53,6 +55,10 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
             button.tip = Palette.names[index]
             colorButtons.append(button)
         }
+        // 最后一个色块：点开颜色网格。
+        let more = makeButton(.custom(nil), tag: Palette.customIndex, action: #selector(customColorClicked(_:)))
+        more.tip = String(localized: "更多颜色")
+        colorButtons.append(more)
         let shapes: [(String, String)] = [
             ("rectangle", String(localized: "矩形")), ("circle", String(localized: "椭圆")),
             ("app", String(localized: "圆角矩形")),
@@ -234,7 +240,9 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
         // 颜色
         let showColors = tool.usesColor
         if showColors { beginGroup() }
+        colorButtons.last?.kind = .custom(style.customColor)
         place(colorButtons, visible: showColors, chosen: style.colorIndex)
+        if toolChanged || !showColors { ColorGridPopup.shared.hide(ifAnchoredIn: self) }
 
         for line in separators.dropFirst(separatorIndex) { line.isHidden = true }
         setFrameSize(CGSize(width: x + Self.padding, height: Self.itemSize + Self.padding * 2))
@@ -252,7 +260,31 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
     }
 
     @objc private func colorClicked(_ sender: StyleButton) {
+        ColorGridPopup.shared.hide(ifAnchoredIn: self)
         delegate?.stylePanel(self, didSelectColorAt: sender.tag)
+    }
+
+    /// 「更多颜色」：之前选过的话先直接用上，同时打开网格可以换一个。
+    @objc private func customColorClicked(_ sender: StyleButton) {
+        let wasOpen = ColorGridPopup.shared.isVisible
+        let current = style.customColor
+        if !wasOpen, let current, style.colorIndex != Palette.customIndex {
+            delegate?.stylePanel(self, didSelectCustomColor: current)
+        }
+        ColorGridPopup.shared.toggle(for: sender, selected: current) { [weak self] color in
+            guard let self else { return }
+            delegate?.stylePanel(self, didSelectCustomColor: color)
+        }
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        ColorGridPopup.shared.hide(ifAnchoredIn: self)
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { ColorGridPopup.shared.hide(ifAnchoredIn: self) }
     }
 
     private func change(_ update: (inout ToolOptions) -> Void) {
@@ -315,6 +347,8 @@ final class StyleButton: TipButton {
     enum Kind {
         case size(SizeLevel)
         case color(PaletteColor)
+        /// 「更多颜色」：选过的颜色（没选过时为 nil），外圈是彩虹色。
+        case custom(PaletteColor?)
         case symbol(String)
     }
 
@@ -342,7 +376,7 @@ final class StyleButton: TipButton {
         let highlightsBackground: Bool
         switch kind {
         case .size, .symbol: highlightsBackground = true
-        case .color: highlightsBackground = false
+        case .color, .custom: highlightsBackground = false
         }
         if isChosen, highlightsBackground {
             OverlayView.accentColor.withAlphaComponent(0.18).setFill()
@@ -392,6 +426,28 @@ final class StyleButton: TipButton {
                 ring.lineWidth = 1.5
                 ring.stroke()
             }
+        case .custom(let color):
+            // 彩虹色块；选过颜色后中间显示那个颜色，留一圈彩虹边。
+            let swatch = bounds.insetBy(dx: 6, dy: 6)
+            let path = NSBezierPath(roundedRect: swatch, xRadius: 3, yRadius: 3)
+            Self.rainbow?.draw(in: path, angle: 45)
+            if let color {
+                color.nsColor.setFill()
+                NSBezierPath(roundedRect: swatch.insetBy(dx: 2.5, dy: 2.5), xRadius: 1.5, yRadius: 1.5).fill()
+            }
+            ControlTheme.swatchBorder.setStroke()
+            path.lineWidth = 0.5
+            path.stroke()
+            if isChosen {
+                OverlayView.accentColor.setStroke()
+                let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 3, dy: 3), xRadius: 4, yRadius: 4)
+                ring.lineWidth = 1.5
+                ring.stroke()
+            }
         }
     }
+
+    private static let rainbow = NSGradient(colors: [0, 0.12, 0.33, 0.52, 0.66, 0.83].map {
+        NSColor(hue: $0, saturation: 0.85, brightness: 1, alpha: 1)
+    })
 }

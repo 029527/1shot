@@ -10,7 +10,10 @@ protocol OverlayViewDelegate: AnyObject {
     func overlayView(_ view: OverlayView, mouseUpAt point: CGPoint, modifiers: NSEvent.ModifierFlags)
     func overlayView(_ view: OverlayView, rightMouseDownAt point: CGPoint)
     func overlayView(_ view: OverlayView, keyDown event: NSEvent) -> Bool
+    func overlayView(_ view: OverlayView, keyUp event: NSEvent)
     func overlayView(_ view: OverlayView, flagsChanged event: NSEvent)
+    /// 滚轮 / 触控板滚动。返回是否已处理。
+    func overlayView(_ view: OverlayView, scrollWheel event: NSEvent) -> Bool
     /// 处理 ⌘ 组合键命令；返回 false 表示交给系统（比如正在输入文字时的 ⌘C）。
     func overlayView(_ view: OverlayView, perform command: OverlayCommand) -> Bool
     func overlayViewDidPressEscape(_ view: OverlayView)
@@ -209,8 +212,17 @@ final class OverlayView: NSView, AnnotationHost {
         super.keyDown(with: event)
     }
 
+    override func keyUp(with event: NSEvent) {
+        delegate?.overlayView(self, keyUp: event)
+    }
+
     override func flagsChanged(with event: NSEvent) {
         delegate?.overlayView(self, flagsChanged: event)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if delegate?.overlayView(self, scrollWheel: event) == true { return }
+        // 遮罩下面没有可滚动的内容，不往上传。
     }
 
     func handleEscape() {

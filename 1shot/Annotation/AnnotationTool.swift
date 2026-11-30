@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -80,6 +81,41 @@ enum AnnotationTool: String, CaseIterable {
 /// 3 档粗细 / 字号。
 enum SizeLevel: Int, CaseIterable {
     case small, medium, large
+
+    /// 往粗（正数）或往细（负数）走几档，到头为止。
+    func stepped(by steps: Int) -> SizeLevel {
+        let last = Self.allCases.count - 1
+        return SizeLevel(rawValue: min(max(rawValue + steps, 0), last)) ?? self
+    }
+}
+
+/// 把滚轮 / 触控板的滚动量换成「走几档」。按物理方向：滚轮或手指往上（远离自己）为正，
+/// 不受「自然滚动」设置影响。触控板一次滑动会产生很多小位移，累计到阈值才算一档。
+struct ScrollStepper {
+    /// 触控板（精确滚动）滑过多少 pt 算一档。
+    static let preciseThreshold: CGFloat = 30
+    /// 鼠标滚轮多少格算一档。
+    static let wheelThreshold: CGFloat = 1
+
+    private var accumulated: CGFloat = 0
+
+    mutating func reset() { accumulated = 0 }
+
+    mutating func steps(deltaY: CGFloat, precise: Bool, invertedFromDevice: Bool) -> Int {
+        let physical = invertedFromDevice ? -deltaY : deltaY
+        // 换方向时从头累计。
+        if physical * accumulated < 0 { accumulated = 0 }
+        accumulated += physical
+        let threshold = precise ? Self.preciseThreshold : Self.wheelThreshold
+        let steps = Int(accumulated / threshold)
+        // 一次事件最多走一档（带加速的滚轮一格可能很大）。
+        guard abs(steps) <= 1 else {
+            accumulated = 0
+            return steps > 0 ? 1 : -1
+        }
+        accumulated -= CGFloat(steps) * threshold
+        return steps
+    }
 }
 
 /// 预设颜色（8 个，默认红色）。
@@ -94,6 +130,29 @@ enum Palette {
         PaletteColor(0x000000), // 黑
         PaletteColor(0xFFFFFF), // 白
     ]
+    /// 「更多颜色」在 `ToolStyle.colorIndex` 里的序号：预设之后的那一个，具体颜色见 `ToolStyle.customColor`。
+    static let customIndex = colors.count
+
+    /// 「更多颜色」面板里的颜色：10 种色相 × 4 档深浅，加一行灰阶。
+    static let extendedColumns = 10
+    static let extended: [PaletteColor] = {
+        let hues: [CGFloat] = [0, 0.07, 0.13, 0.33, 0.45, 0.52, 0.6, 0.68, 0.78, 0.92]
+        let rows: [(saturation: CGFloat, brightness: CGFloat)] = [(0.3, 1), (0.6, 1), (0.9, 0.92), (0.95, 0.6)]
+        var result: [PaletteColor] = []
+        for row in rows {
+            for hue in hues {
+                let color = NSColor(hue: hue, saturation: row.saturation, brightness: row.brightness, alpha: 1)
+                    .usingColorSpace(.sRGB) ?? .red
+                result.append(PaletteColor(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent))
+            }
+        }
+        for step in 0..<extendedColumns {
+            let white = CGFloat(step) / CGFloat(extendedColumns - 1)
+            result.append(PaletteColor(red: white, green: white, blue: white))
+        }
+        return result
+    }()
+
     static let names = [String(localized: "红色"), String(localized: "橙色"), String(localized: "黄色"), String(localized: "绿色"), String(localized: "蓝色"), String(localized: "紫色"), String(localized: "黑色"), String(localized: "白色")]
     static let defaultIndex = 0
 }
@@ -127,10 +186,26 @@ struct ToolOptions: Equatable {
 /// 某个工具当前的样式。
 struct ToolStyle: Equatable {
     var size: SizeLevel
+    /// 预设颜色的序号；等于 `Palette.customIndex` 时用 `customColor`。
     var colorIndex: Int
+    /// 从「更多颜色」里选的颜色（没选过时为 nil）。换回预设颜色后仍然记着，方便再切回来。
+    var customColor: PaletteColor?
     var options = ToolOptions()
 
-    var color: PaletteColor { Palette.colors[min(max(colorIndex, 0), Palette.colors.count - 1)] }
+    var color: PaletteColor {
+        if colorIndex == Palette.customIndex, let customColor { return customColor }
+        return Palette.colors[min(max(colorIndex, 0), Palette.colors.count - 1)]
+    }
+
+    /// 设成任意颜色：是预设里的就用预设序号，否则记为「更多颜色」。
+    mutating func setColor(_ color: PaletteColor) {
+        if let index = Palette.colors.firstIndex(of: color) {
+            colorIndex = index
+        } else {
+            colorIndex = Palette.customIndex
+            customColor = color
+        }
+    }
 
     static let lineWidths: [CGFloat] = [2, 4, 8]
     static let fontSizes: [CGFloat] = [14, 20, 28]
@@ -176,7 +251,11 @@ struct StyleStore {
         default:
             break
         }
-        return ToolStyle(size: size, colorIndex: color, options: options)
+        var style = ToolStyle(size: size, colorIndex: color, options: options)
+        if let hex = defaults.object(forKey: key(tool, "customColor")) as? Int {
+            style.customColor = PaletteColor(UInt32(truncatingIfNeeded: hex))
+        }
+        return style
     }
 
     /// 高亮 50%、马赛克 50%、水印 30%。
@@ -196,6 +275,9 @@ struct StyleStore {
     func setStyle(_ style: ToolStyle, for tool: AnnotationTool) {
         defaults.set(style.size.rawValue, forKey: sizeKey(tool))
         defaults.set(style.colorIndex, forKey: colorKey(tool))
+        if let custom = style.customColor {
+            defaults.set(Int(custom.hex), forKey: key(tool, "customColor"))
+        }
         let options = style.options
         defaults.set(options.amount, forKey: key(tool, "amount"))
         switch tool {

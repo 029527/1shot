@@ -193,6 +193,61 @@ final class SelectionModelTests: XCTestCase {
         XCTAssertFalse(model.nudge(dx: 1, dy: 0))
     }
 
+    // MARK: 框选时的 ⇧ / 空格，悬停时的 Enter
+
+    func testShiftDragsOutSquare() {
+        var model = makeModel()
+        model.mouseDown(at: CGPoint(x: 100, y: 100))
+        model.mouseDragged(to: CGPoint(x: 300, y: 180), square: true)
+        XCTAssertEqual(model.selection, CGRect(x: 100, y: 100, width: 200, height: 200), "取较长边")
+        // 往左上拖：方向跟随。
+        model.mouseDragged(to: CGPoint(x: 40, y: 190), square: true)
+        XCTAssertEqual(model.selection, CGRect(x: 10, y: 100, width: 90, height: 90))
+        // 松开 ⇧：回到自由矩形。
+        model.mouseDragged(to: CGPoint(x: 300, y: 180))
+        XCTAssertEqual(model.selection, CGRect(x: 100, y: 100, width: 200, height: 80))
+    }
+
+    func testSquareIsLimitedByScreenEdge() {
+        var model = makeModel()
+        let frame = primary.frame
+        model.mouseDown(at: CGPoint(x: frame.maxX - 50, y: 100))
+        model.mouseDragged(to: CGPoint(x: frame.maxX - 10, y: 400), square: true)
+        XCTAssertEqual(model.selection, CGRect(x: frame.maxX - 50, y: 100, width: 50, height: 50), "边长不超过屏幕里剩下的空间")
+    }
+
+    func testSpaceMovesSelectionWhileDragging() {
+        var model = makeModel()
+        model.mouseDown(at: CGPoint(x: 100, y: 100))
+        model.mouseDragged(to: CGPoint(x: 300, y: 200))
+        // 按住空格继续拖：整体平移，大小不变。
+        model.mouseDragged(to: CGPoint(x: 330, y: 250), moving: true)
+        XCTAssertEqual(model.selection, CGRect(x: 130, y: 150, width: 200, height: 100))
+        // 松开空格：从平移后的起点继续改大小。
+        model.mouseDragged(to: CGPoint(x: 380, y: 300))
+        XCTAssertEqual(model.selection, CGRect(x: 130, y: 150, width: 250, height: 150))
+        model.mouseUp(at: CGPoint(x: 380, y: 300))
+        XCTAssertEqual(model.state, .selected)
+    }
+
+    func testSpaceMoveStaysOnScreen() {
+        var model = makeModel()
+        model.mouseDown(at: CGPoint(x: 100, y: 100))
+        model.mouseDragged(to: CGPoint(x: 300, y: 200))
+        model.mouseDragged(to: CGPoint(x: -500, y: -500), moving: true)
+        XCTAssertEqual(model.selection, CGRect(x: primary.frame.minX, y: primary.frame.minY, width: 200, height: 100))
+    }
+
+    func testEnterWhileHoveringSelectsHighlightedWindow() {
+        var model = makeModel()
+        model.mouseMoved(to: CGPoint(x: 150, y: 150))
+        XCTAssertEqual(model.hoverRect, front)
+        XCTAssertTrue(model.selectHovered())
+        XCTAssertEqual(model.state, .selected)
+        XCTAssertEqual(model.selection, front)
+        XCTAssertFalse(model.selectHovered(), "已经有选区：不再处理")
+    }
+
     // MARK: 右键 / 锁定
 
     func testRightClickWithSelectionResetsToHovering() {

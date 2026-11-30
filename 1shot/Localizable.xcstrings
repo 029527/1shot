@@ -2307,12 +2307,12 @@
         }
       }
     },
-    "框选任意区域，松开后还能拖边角调整": {
+    "框选任意区域（按住 ⇧ 是正方形，按住空格可以挪动），松开后还能拖边角调整": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select any area; after releasing you can still drag the edges and corners"
+            "value": "Select any area (hold ⇧ for a square, hold Space to move it); after releasing you can still drag the edges and corners"
           }
         }
       }
@@ -2393,6 +2393,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restart 1shot"
+          }
+        }
+      }
+    },
+    "在系统设置里打开 1shot 的开关，然后重新启动 1shot。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on the switch for 1shot in System Settings, then restart 1shot."
+          }
+        }
+      }
+    },
+    "更多颜色": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Colors"
+          }
+        }
+      }
+    },
+    "预览": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        }
+      }
+    },
+    "预览（空格）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview (Space)"
+          }
+        }
+      }
+    },
+    "还没有屏幕录制权限，现在无法截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Recording isn’t allowed yet, so 1shot can’t capture"
           }
         }
       }

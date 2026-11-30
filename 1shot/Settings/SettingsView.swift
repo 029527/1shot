@@ -139,6 +139,7 @@ private struct GeneralPane: View {
     @AppStorage(Preferences.Key.keepHistory) private var keepHistory = true
     @AppStorage(Preferences.Key.showMenuBarIcon) private var showMenuBarIcon = true
     @ObservedObject private var menuBarIcon = MenuBarIconStatus.shared
+    @State private var hasScreenRecording = PermissionChecker.hasScreenRecordingAccess
 
     @State private var language = AppLanguage.current()
     /// 启动时的语言设置，与之不同时提示重启。
@@ -150,6 +151,27 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             PaneHeader(pane: .general)
+
+            if !hasScreenRecording {
+                Section {
+                    HStack(alignment: .center, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(localized: "还没有屏幕录制权限，现在无法截图"))
+                            Text(String(localized: "在系统设置里打开 1shot 的开关，然后重新启动 1shot。"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        Button(String(localized: "打开系统设置")) { PermissionChecker.openScreenRecordingSettings() }
+                        Button(String(localized: "重新启动 1shot")) { AppRelauncher.relaunch() }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
 
             Section {
                 Picker(String(localized: "语言"), selection: Binding(get: { language }, set: { newValue in
@@ -242,6 +264,7 @@ private struct GeneralPane: View {
     }
 
     private func refreshLaunchState() {
+        hasScreenRecording = PermissionChecker.hasScreenRecordingAccess
         launchAtLogin = LaunchAtLogin.isEnabled || LaunchAtLogin.requiresApproval
         launchNeedsApproval = LaunchAtLogin.requiresApproval
     }
