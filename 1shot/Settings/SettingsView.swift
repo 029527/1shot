@@ -134,6 +134,8 @@ private struct GeneralPane: View {
 
     @AppStorage(Preferences.Key.showToast) private var showToast = true
     @AppStorage(Preferences.Key.keepHistory) private var keepHistory = true
+    @AppStorage(Preferences.Key.showMenuBarIcon) private var showMenuBarIcon = true
+    @ObservedObject private var menuBarIcon = MenuBarIconStatus.shared
 
     @State private var language = AppLanguage.current()
     /// 启动时的语言设置，与之不同时提示重启。
@@ -185,6 +187,17 @@ private struct GeneralPane: View {
                     Text(launchError)
                         .font(.callout)
                         .foregroundStyle(.red)
+                }
+                SettingRow(title: String(localized: "在菜单栏显示图标"),
+                        detail: String(localized: "关闭后快捷键照常可用；再次打开 1shot 会打开这个设置窗口。")) {
+                    Toggle("", isOn: $showMenuBarIcon).labelsHidden().toggleStyle(.switch)
+                }
+                if showMenuBarIcon && menuBarIcon.isObscured {
+                    Label(String(localized: "菜单栏空间不够，1shot 图标被刘海或其他图标挤掉了。现在 1shot 在前台，图标能看到：按住 ⌘ 把它拖到更靠右的位置，或者移除一些其他菜单栏图标。"),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 SettingRow(title: String(localized: "显示完成提示"),
                         detail: String(localized: "复制、保存后在选区附近短暂提示。")) {

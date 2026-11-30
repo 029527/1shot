@@ -41,12 +41,12 @@
         }
       }
     },
-    "1shot 仍在后台运行，截图快捷键照常可用。要恢复图标，在启动台或「应用程序」文件夹里再次打开 1shot。": {
+    "1shot 仍在后台运行，截图快捷键照常可用。要恢复图标，再次打开 1shot，在设置里打开「在菜单栏显示图标」。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1shot is still running in the background, and your screenshot shortcuts still work. To bring the icon back, open 1shot again from Launchpad or the Applications folder."
+            "value": "1shot is still running in the background, and your screenshot shortcuts still work. To bring the icon back, open 1shot again and turn on “Show icon in menu bar” in Settings."
           }
         }
       }
@@ -2053,6 +2053,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Black"
+          }
+        }
+      }
+    },
+    "关闭后快捷键照常可用；再次打开 1shot 会打开这个设置窗口。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts keep working when it’s off. Opening 1shot again brings up this Settings window."
+          }
+        }
+      }
+    },
+    "在菜单栏显示图标": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show icon in menu bar"
+          }
+        }
+      }
+    },
+    "菜单栏空间不够，1shot 图标被刘海或其他图标挤掉了。现在 1shot 在前台，图标能看到：按住 ⌘ 把它拖到更靠右的位置，或者移除一些其他菜单栏图标。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The menu bar is out of room, so the 1shot icon is hidden behind the notch or pushed out by other icons. While 1shot is in front the icon is visible: hold ⌘ and drag it further right, or remove some other menu bar icons."
           }
         }
       }

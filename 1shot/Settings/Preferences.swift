@@ -119,6 +119,7 @@ enum Preferences {
         static let skippedUpdateVersion = "skippedUpdateVersion"
         static let lastUpdateCheck = "lastUpdateCheck"
         static let updatedFromVersion = "updatedFromVersion"
+        static let showMenuBarIcon = "showMenuBarIcon"
     }
 
     static var defaults: UserDefaults { .standard }
@@ -135,7 +136,14 @@ enum Preferences {
             Key.shadowLength: 20.0,
             Key.autoCheckUpdates: true,
             Key.autoInstallUpdates: true,
+            Key.showMenuBarIcon: true,
         ])
+    }
+
+    /// 在菜单栏显示图标（默认开）。用户按住 ⌘ 把图标拖出菜单栏时也会改成关。
+    static var showMenuBarIcon: Bool {
+        get { defaults.bool(forKey: Key.showMenuBarIcon) }
+        set { defaults.set(newValue, forKey: Key.showMenuBarIcon) }
     }
 
     /// 自动检查更新（默认开，每 24 小时一次）。

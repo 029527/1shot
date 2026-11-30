@@ -72,9 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.app.notice("1shot 已启动，屏幕录制权限：\(PermissionChecker.hasScreenRecordingAccess, privacy: .public)")
     }
 
-    /// 在启动台、Finder 等处再次打开 1shot：恢复被拖走的菜单栏图标。
+    /// 在启动台、Finder、Spotlight 等处再次打开 1shot：打开设置窗口。
+    /// 菜单栏图标被隐藏或被刘海挤掉时，这是找回入口的办法（与 Rectangle、Maccy 的做法一致）。
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        statusBar?.showIcon()
+        settingsWindow.show()
         return true
     }
 
