@@ -9,14 +9,59 @@ final class PinManager {
 
     var count: Int { windows.count }
 
+    /// 关闭时的贴图（标注已经合成进图片），用来「恢复关闭的贴图」。
+    struct ClosedPin {
+        let image: CGImage
+        /// 关闭时窗口的位置和大小（缩放后）。
+        let frame: CGRect
+        /// 原始大小（pt）。
+        let size: CGSize
+        let zoom: CGFloat
+        let opacity: CGFloat
+        let text: String?
+        /// 关闭时带有标注。
+        let wasAnnotated: Bool
+    }
+
+    /// 最多记住最近关闭的几张（只在内存里，退出后清空）。
+    static let closedLimit = 10
+    private(set) var closedPins: [ClosedPin] = []
+
+    var canRestoreClosed: Bool { !closedPins.isEmpty }
+
+    /// 贴图被关闭（双击、Esc、✕ 都很容易误触）：记下来以便恢复；
+    /// 带标注的顺便记入截图历史，标注不会跟着贴图一起丢。
+    func remember(_ closed: ClosedPin) {
+        closedPins.append(closed)
+        if closedPins.count > Self.closedLimit {
+            closedPins.removeFirst(closedPins.count - Self.closedLimit)
+        }
+        if closed.wasAnnotated, closed.size.width > 0 {
+            OutputPipeline.recordHistory(closed.image, scale: CGFloat(closed.image.width) / closed.size.width)
+        }
+    }
+
+    /// 把最近关闭的一张贴图放回原来的位置。
+    @discardableResult
+    func restoreLastClosed() -> PinWindow? {
+        guard let closed = closedPins.popLast() else { return nil }
+        let window = pin(closed.image, frame: CGRect(origin: closed.frame.origin, size: closed.size), text: closed.text)
+        window.alphaValue = closed.opacity
+        // 以左下角为锚点缩放，回到关闭时的位置。
+        window.setZoom(closed.zoom, anchor: .zero)
+        Log.app.notice("恢复关闭的贴图，还可恢复 \(self.closedPins.count, privacy: .public) 张")
+        return window
+    }
+
     /// 把图片贴到桌面。`frame` 为 AppKit 全局坐标（pt），通常就是截图时的选区，贴图出现在原位。
     @discardableResult
     func pin(_ image: CGImage, frame: CGRect, text: String? = nil) -> PinWindow {
         let window = PinWindow(image: image, frame: frame)
         window.text = text
-        window.onClose = { [weak self, weak window] in
-            guard let self, let window else { return }
-            windows.removeAll { $0 === window }
+        window.onClose = { [weak self, weak window] closed in
+            guard let self else { return }
+            if let window { windows.removeAll { $0 === window } }
+            remember(closed)
         }
         windows.append(window)
         window.orderFrontRegardless()
@@ -63,7 +108,9 @@ final class PinManager {
 
 /// 贴图窗口：置顶显示，可拖动、滚轮 / 触控板缩放，双击或 Esc 关闭，右键菜单。
 final class PinWindow: NSPanel {
-    var onClose: (() -> Void)?
+    /// 关闭后回调，带上关闭时的内容（原图 + 标注）。
+    var onClose: ((PinManager.ClosedPin) -> Void)?
+    private var isClosed = false
 
     let image: CGImage
     /// 贴的是文字时保存原文，「复制」复制文字。
@@ -127,10 +174,16 @@ final class PinWindow: NSPanel {
     override var canBecomeMain: Bool { false }
 
     override func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        HoverTip.shared.hide()
+        let annotated = editor?.hasAnnotations == true
+        let closed = PinManager.ClosedPin(image: outputImage, frame: frame, size: originalSize, zoom: zoom,
+                                          opacity: alphaValue, text: annotated ? nil : text, wasAnnotated: annotated)
         editor?.teardown()
         editor = nil
         super.close()
-        onClose?()
+        onClose?(closed)
         onClose = nil
     }
 
@@ -224,6 +277,10 @@ final class PinWindow: NSPanel {
         PinManager.shared.closeAll()
     }
 
+    @objc func restoreClosedPin(_ sender: Any?) {
+        PinManager.shared.restoreLastClosed()
+    }
+
     func makeContextMenu() -> NSMenu {
         let menu = NSMenu()
         func add(_ title: String, _ action: Selector, _ key: String = "") {
@@ -252,6 +309,13 @@ final class PinWindow: NSPanel {
         if PinManager.shared.count > 1 {
             add(String(localized: "关闭全部贴图"), #selector(closeAllPins(_:)))
         }
+        if PinManager.shared.canRestoreClosed {
+            let restore = NSMenuItem(title: String(localized: "恢复关闭的贴图"), action: #selector(restoreClosedPin(_:)),
+                                     keyEquivalent: "t")
+            restore.keyEquivalentModifierMask = [.command, .shift]
+            restore.target = self
+            menu.addItem(restore)
+        }
         return menu
     }
 }
@@ -259,13 +323,20 @@ final class PinWindow: NSPanel {
 /// 贴图内容视图。标注画布挂在 `annotationHost`（bounds 固定为原始尺寸，缩放时标注跟着缩放）。
 final class PinView: NSView, AnnotationHost {
     var image: CGImage?
-    weak var pinWindow: PinWindow?
+    weak var pinWindow: PinWindow? {
+        didSet { hoverBar.connect(to: pinWindow) }
+    }
     let originalSize: CGSize
 
     let annotationHost = PassthroughView()
     let controlsHost = PassthroughView()
     private let badge = NSTextField(labelWithString: "")
     private var badgeHide: DispatchWorkItem?
+    /// 光标移到贴图上时右上角出现的小按钮：编辑、复制、关闭。
+    let hoverBar = PinHoverBar()
+    private var isMouseInside = false {
+        didSet { if oldValue != isMouseInside { updateHoverBar() } }
+    }
     /// 本次按下由标注处理（之后的拖动 / 松开也交给标注）。
     private var annotating = false
 
@@ -284,6 +355,8 @@ final class PinView: NSView, AnnotationHost {
         badge.layer?.cornerRadius = 4
         badge.isHidden = true
         addSubview(badge)
+        hoverBar.isHidden = true
+        addSubview(hoverBar)
         layoutHosts()
     }
 
@@ -304,6 +377,15 @@ final class PinView: NSView, AnnotationHost {
             host.frame = bounds
             host.bounds = CGRect(origin: .zero, size: originalSize)
         }
+        hoverBar.setFrameOrigin(CGPoint(x: bounds.maxX - hoverBar.frame.width - PinHoverBar.inset,
+                                        y: bounds.maxY - hoverBar.frame.height - PinHoverBar.inset))
+        updateHoverBar()
+    }
+
+    /// 小按钮只在光标在贴图上、贴图够大、且没有打开工具栏时显示（工具栏里已经有这些操作）。
+    private func updateHoverBar() {
+        let fits = bounds.width >= PinHoverBar.minimumPinSize.width && bounds.height >= PinHoverBar.minimumPinSize.height
+        hoverBar.isHidden = !(isMouseInside && fits && pinWindow?.isEditing != true)
     }
 
     override var isFlipped: Bool { false }
@@ -345,14 +427,24 @@ final class PinView: NSView, AnnotationHost {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .cursorUpdate],
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .cursorUpdate,
+                                                              .mouseEnteredAndExited],
                                        owner: self))
     }
 
     override func cursorUpdate(with event: NSEvent) { updateCursor() }
-    override func mouseMoved(with event: NSEvent) { updateCursor() }
+
+    override func mouseMoved(with event: NSEvent) {
+        // 贴图出现时光标可能已经在里面，收不到 mouseEntered。
+        isMouseInside = true
+        updateCursor()
+    }
+
+    override func mouseEntered(with event: NSEvent) { isMouseInside = true }
+    override func mouseExited(with event: NSEvent) { isMouseInside = false }
 
     func updateCursor() {
+        updateHoverBar()
         guard let window, let editor = pinWindow?.editor, editor.isToolbarVisible else {
             NSCursor.arrow.set()
             return
@@ -460,11 +552,87 @@ final class PinView: NSView, AnnotationHost {
         case ("s", false): pinWindow?.saveImage(nil)
         case ("w", false): pinWindow?.close()
         case ("0", false): pinWindow?.resetZoom(nil)
+        case ("t", true): pinWindow?.restoreClosedPin(nil)
         case ("z", _):
             guard let editor = pinWindow?.editor else { return false }
             editor.undo(redo: shift)
         default: return super.performKeyEquivalent(with: event)
         }
         return true
+    }
+}
+
+/// 贴图右上角的小按钮条：编辑标注、复制、关闭。
+final class PinHoverBar: NSView {
+    static let buttonSize: CGFloat = 22
+    static let padding: CGFloat = 3
+    static let spacing: CGFloat = 2
+    /// 距离贴图右上角。
+    static let inset: CGFloat = 6
+    /// 比这还小的贴图不显示按钮（会盖住大半张图）。
+    static let minimumPinSize = CGSize(width: 110, height: 44)
+
+    let editButton = PinHoverButton(symbol: "pencil", tip: String(localized: "编辑标注（空格）"))
+    let copyButton = PinHoverButton(symbol: "doc.on.doc", tip: String(localized: "复制（⌘C）"))
+    let closeButton = PinHoverButton(symbol: "xmark", tip: String(localized: "关闭（Esc）"))
+
+    init() {
+        let buttons = [editButton, copyButton, closeButton]
+        let width = Self.padding * 2 + CGFloat(buttons.count) * Self.buttonSize + CGFloat(buttons.count - 1) * Self.spacing
+        super.init(frame: CGRect(x: 0, y: 0, width: width, height: Self.buttonSize + Self.padding * 2))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.72).cgColor
+        layer?.cornerRadius = frame.height / 2
+        for (index, button) in buttons.enumerated() {
+            button.frame = CGRect(x: Self.padding + CGFloat(index) * (Self.buttonSize + Self.spacing), y: Self.padding,
+                                  width: Self.buttonSize, height: Self.buttonSize)
+            addSubview(button)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func connect(to pin: PinWindow?) {
+        editButton.target = pin
+        editButton.action = #selector(PinWindow.toggleEditorAction(_:))
+        copyButton.target = pin
+        copyButton.action = #selector(PinWindow.copyImage(_:))
+        closeButton.target = pin
+        closeButton.action = #selector(PinWindow.closePin(_:))
+    }
+
+    // 吞掉按钮之间空隙的点击，避免拖动或双击关闭贴图。
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {}
+    override func mouseDragged(with event: NSEvent) {}
+}
+
+/// 贴图小按钮：深色底上的白色图标，悬停时变亮。
+final class PinHoverButton: TipButton {
+    init(symbol: String, tip: String) {
+        super.init(frame: .zero)
+        isBordered = false
+        imagePosition = .imageOnly
+        title = ""
+        refusesFirstResponder = true
+        let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?.withSymbolConfiguration(config)
+        contentTintColor = .white
+        self.tip = tip
+        setAccessibilityLabel(tip)
+        wantsLayer = true
+        layer?.cornerRadius = PinHoverBar.buttonSize / 2
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hoverChanged() {
+        layer?.backgroundColor = NSColor(white: 1, alpha: isHovered ? 0.22 : 0).cgColor
     }
 }

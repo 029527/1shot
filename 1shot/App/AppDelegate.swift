@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let overlay = OverlayController()
     private let settingsWindow = SettingsWindowController()
     private let historyWindow = HistoryWindowController()
+    private let onboarding = OnboardingWindowController()
     private var statusBar: StatusBarController?
 
     /// 截图流程进行中（从按下快捷键到遮罩关闭）。
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             checkForUpdates: { Task { await UpdateService.shared.check(userInitiated: true) } },
             openSaveDirectory: { [weak self] in self?.openSaveDirectory() },
             openHistory: { [weak self] in self?.historyWindow.show() },
+            openGuide: { [weak self] in self?.onboarding.show() },
             openSettings: { [weak self] in self?.settingsWindow.show() }
         ))
 
@@ -43,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         settingsWindow.openHistory = { [weak self] in self?.historyWindow.show() }
+        settingsWindow.openGuide = { [weak self] in self?.onboarding.show() }
+        onboarding.onTryCapture = { [weak self] in
+            // 等指南窗口关掉再截，免得把它截进去。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self?.startCapture() }
+        }
         overlay.captureService = captureService
         overlay.onDismiss = { [weak self] in
             self?.isCapturing = false
@@ -70,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UpdateService.shared.start()
 
         Log.app.notice("1shot 已启动，屏幕录制权限：\(PermissionChecker.hasScreenRecordingAccess, privacy: .public)")
+
+        // 第一次打开：显示使用指南（权限、快捷键、基本操作）。
+        onboarding.showAtLaunchIfNeeded()
     }
 
     /// 在启动台、Finder、Spotlight 等处再次打开 1shot：打开设置窗口。
@@ -100,7 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stopwatch = Stopwatch()
 
         guard PermissionChecker.hasScreenRecordingAccess else {
-            PermissionChecker.presentScreenRecordingAlert()
+            // 没有权限：打开使用指南，里面有实时的权限状态、直达系统设置和重新启动的按钮。
+            onboarding.show()
             return
         }
 

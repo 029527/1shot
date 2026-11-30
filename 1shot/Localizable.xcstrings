@@ -71,16 +71,6 @@
         }
       }
     },
-    "1shot 需要屏幕录制权限才能截取屏幕画面。截图只保存在你的电脑上，不会上传。\n\n请在「系统设置 › 隐私与安全性 › 屏幕录制」中打开 1shot 的开关。如果打开后仍然无法截图，请退出并重新打开 1shot。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1shot needs Screen Recording permission to capture the screen. Screenshots stay on your Mac and are never uploaded.\n\nTurn on 1shot in System Settings › Privacy & Security › Screen Recording. If capturing still doesn’t work afterwards, quit and reopen 1shot."
-          }
-        }
-      }
-    },
     "C 复制颜色  ⇧ 切换格式": {
       "localizations": {
         "en": {
@@ -1997,16 +1987,6 @@
         }
       }
     },
-    "需要“屏幕录制”权限": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screen Recording Permission Needed"
-          }
-        }
-      }
-    },
     "需要在「系统设置 › 通用 › 登录项」中允许 1shot。": {
       "localizations": {
         "en": {
@@ -2083,6 +2063,336 @@
           "stringUnit": {
             "state": "translated",
             "value": "The menu bar is out of room, so the 1shot icon is hidden behind the notch or pushed out by other icons. While 1shot is in front the icon is visible: hold ⌘ and drag it further right, or remove some other menu bar icons."
+          }
+        }
+      }
+    },
+    "1shot 使用指南": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1shot Guide"
+          }
+        }
+      }
+    },
+    "1shot 待在菜单栏里，没有程序坞图标。按快捷键就能截图、标注、贴图。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1shot lives in the menu bar and has no Dock icon. Press the shortcut to capture, annotate and pin."
+          }
+        }
+      }
+    },
+    "Enter / 双击": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter / Double-click"
+          }
+        }
+      }
+    },
+    "「截图并复制」「贴图」的快捷键在设置 › 快捷键里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts for “Capture & Copy” and “Pin” are in Settings › Shortcuts."
+          }
+        }
+      }
+    },
+    "以后可以从菜单栏图标 ›「使用指南…」再打开这个窗口。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can reopen this window later from the menu bar icon › “Guide…”."
+          }
+        }
+      }
+    },
+    "使用指南": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guide"
+          }
+        }
+      }
+    },
+    "使用指南…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guide…"
+          }
+        }
+      }
+    },
+    "允许屏幕录制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Screen Recording"
+          }
+        }
+      }
+    },
+    "关闭（Esc）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close (Esc)"
+          }
+        }
+      }
+    },
+    "单击": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click"
+          }
+        }
+      }
+    },
+    "取消截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel the capture"
+          }
+        }
+      }
+    },
+    "右键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right-click"
+          }
+        }
+      }
+    },
+    "在任何 App 里按下它开始截图。点右边的框可以改成你习惯的按键。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press it in any app to start a capture. Click the box on the right to change it to keys you prefer."
+          }
+        }
+      }
+    },
+    "基本操作": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Basics"
+          }
+        }
+      }
+    },
+    "复制（⌘C）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy (⌘C)"
+          }
+        }
+      }
+    },
+    "完成：复制到剪贴板并保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish: copy to the clipboard and save"
+          }
+        }
+      }
+    },
+    "开始使用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Started"
+          }
+        }
+      }
+    },
+    "恢复关闭的贴图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Closed Pin"
+          }
+        }
+      }
+    },
+    "截取光标下高亮的窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture the highlighted window under the pointer"
+          }
+        }
+      }
+    },
+    "截图快捷键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture Shortcut"
+          }
+        }
+      }
+    },
+    "打开使用指南…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Guide…"
+          }
+        }
+      }
+    },
+    "打开开关后需要重新启动 1shot 才能生效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After turning the switch on, 1shot needs to restart for it to take effect."
+          }
+        }
+      }
+    },
+    "拖动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag"
+          }
+        }
+      }
+    },
+    "权限怎么开、快捷键怎么改、截图时的基本操作。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to grant permission, change shortcuts, and the basics of capturing."
+          }
+        }
+      }
+    },
+    "框选任意区域，松开后还能拖边角调整": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select any area; after releasing you can still drag the edges and corners"
+          }
+        }
+      }
+    },
+    "欢迎使用 1shot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to 1shot"
+          }
+        }
+      }
+    },
+    "点「打开系统设置」会直接跳到「隐私与安全性 › 屏幕录制」，在列表里打开 1shot 的开关。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Open System Settings” takes you straight to Privacy & Security › Screen Recording. Turn on the switch for 1shot in the list."
+          }
+        }
+      }
+    },
+    "稍后再说": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        }
+      }
+    },
+    "编辑标注（空格）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annotate (Space)"
+          }
+        }
+      }
+    },
+    "试截一张": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a Capture"
+          }
+        }
+      }
+    },
+    "退回上一步：取消选区，再按一次退出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step back: clear the selection; once more to exit"
+          }
+        }
+      }
+    },
+    "选好区域后下方会出现工具栏：标注、贴图、识别文字、长截图。光标停在按钮上会显示名称和快捷键。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once an area is selected, a toolbar appears below it: annotate, pin, recognize text, scrolling capture. Hover over a button to see its name and shortcut."
+          }
+        }
+      }
+    },
+    "重新启动 1shot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart 1shot"
           }
         }
       }

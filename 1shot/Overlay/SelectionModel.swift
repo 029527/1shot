@@ -65,7 +65,8 @@ struct SelectionModel {
     private(set) var hoverScreenIndex: Int?
     private(set) var selection: CGRect?
     private(set) var selectionScreenIndex: Int?
-    /// 有标注后选区锁定，不能再移动或改大小。
+    /// 有标注后选区锁定：不能再移动、微调或重新框选（标注的位置跟着屏幕，不跟着选区），
+    /// 但仍然可以拖控制点改大小。
     private(set) var isLocked = false
 
     private enum Interaction: Equatable {
@@ -112,9 +113,12 @@ struct SelectionModel {
         return geometry.integralPixelRect(fromLocal: geometry.localRect(fromGlobal: selection)).size
     }
 
+    /// 选区已确定（包括已有标注），控制点可以拖动。
+    var canResize: Bool { state == .selected || state == .annotating }
+
     /// 光标下的控制点（仅在可调整时）。
     func handle(at point: CGPoint) -> SelectionHandle? {
-        guard state == .selected, !isLocked, let selection else { return nil }
+        guard canResize, let selection else { return nil }
         let radius = Self.handleHitRadius
         var best: (SelectionHandle, CGFloat)?
         for handle in SelectionHandle.allCases {
@@ -171,6 +175,10 @@ struct SelectionModel {
                 // 在选区外按下并拖动：重新框选。
                 interaction = .pressing(start: point, screen: screen)
             }
+        case .annotating:
+            // 已有标注：只能拖控制点改大小。
+            guard let selection, let handle = handle(at: point) else { return }
+            interaction = .resizing(handle: handle, start: point, original: selection)
         default:
             break
         }
@@ -233,6 +241,7 @@ struct SelectionModel {
     }
 
     /// 右键：有选区但没有标注时取消选区；没有选区时退出截图。
+    /// 已有标注时这里不处理，由控制器逐级退回（结束输入 → 取消选中 → 取消工具）。
     mutating func rightClick(at point: CGPoint) -> RightClickOutcome {
         switch state {
         case .selected, .dragging:
@@ -259,7 +268,7 @@ struct SelectionModel {
         return true
     }
 
-    /// 出现第一个标注后调用：锁定选区（M3）。
+    /// 出现第一个标注后调用：锁定选区的位置（仍可改大小）。
     mutating func lock() {
         guard state == .selected else { return }
         isLocked = true

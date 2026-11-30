@@ -30,6 +30,7 @@ final class StatusBarController: NSObject {
         var checkForUpdates: () -> Void
         var openSaveDirectory: () -> Void
         var openHistory: () -> Void
+        var openGuide: () -> Void
         var openSettings: () -> Void
     }
 
@@ -189,6 +190,11 @@ final class StatusBarController: NSObject {
         pin.setShortcut(for: .pinClipboard)
         menu.addItem(pin)
 
+        // 贴图很容易被双击、Esc 误关：最近关闭的可以找回来（没有可恢复的时候是灰的）。
+        let restore = NSMenuItem(title: String(localized: "恢复关闭的贴图"), action: #selector(restorePinClicked), keyEquivalent: "")
+        restore.target = self
+        menu.addItem(restore)
+
         menu.addItem(.separator())
 
         let history = NSMenuItem(title: String(localized: "截图历史…"), action: #selector(historyClicked), keyEquivalent: "")
@@ -208,6 +214,10 @@ final class StatusBarController: NSObject {
         let settings = NSMenuItem(title: String(localized: "设置…"), action: #selector(settingsClicked), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+
+        let guide = NSMenuItem(title: String(localized: "使用指南…"), action: #selector(guideClicked), keyEquivalent: "")
+        guide.target = self
+        menu.addItem(guide)
 
         menu.addItem(.separator())
 
@@ -245,8 +255,26 @@ final class StatusBarController: NSObject {
         DispatchQueue.main.async { [actions] in actions.checkForUpdates() }
     }
 
+    @objc private func restorePinClicked() {
+        DispatchQueue.main.async { PinManager.shared.restoreLastClosed() }
+    }
+
+    @objc private func guideClicked() {
+        // 等菜单完全收起后再执行：菜单还在收起时激活 App 会失败，窗口会被压在其他 App 后面。
+        DispatchQueue.main.async { [actions] in actions.openGuide() }
+    }
+
     @objc private func settingsClicked() {
         // 等菜单完全收起后再执行：菜单还在收起时激活 App 会失败，窗口会被压在其他 App 后面。
         DispatchQueue.main.async { [actions] in actions.openSettings() }
+    }
+}
+
+extension StatusBarController: NSMenuItemValidation {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(restorePinClicked) {
+            return PinManager.shared.canRestoreClosed
+        }
+        return true
     }
 }

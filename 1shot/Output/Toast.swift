@@ -1,6 +1,6 @@
 import AppKit
 
-/// 选区附近短暂显示的提示。
+/// 屏幕底部居中短暂显示的提示（在选区所在的那块屏幕上），不挡住刚截的内容。
 ///
 /// - 完成类（已复制 / 已保存）：带「不再显示」按钮，点了之后关闭设置里的「显示完成提示」；
 ///   用户关掉后不再显示（设置里可以重新打开）。鼠标悬停时暂停消失，方便点按钮。
@@ -31,7 +31,7 @@ final class Toast {
         show(message, near: anchor, kind: .completion)
     }
 
-    /// `anchor` 为选区的 AppKit 全局坐标，提示显示在选区中央（保持在所在屏幕内）。
+    /// `anchor` 为选区的 AppKit 全局坐标，提示显示在选区所在屏幕的底部居中。
     func show(_ message: String, near anchor: CGRect, kind: Kind = .notice) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
@@ -46,13 +46,10 @@ final class Toast {
 
         panel.contentView?.layoutSubtreeIfNeeded()
         let size = CGSize(width: max(120, ceil(panel.contentView?.fittingSize.width ?? 120)), height: 40)
-        var origin = CGPoint(x: anchor.midX - size.width / 2, y: anchor.midY - size.height / 2)
-        if let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }) {
-            let bounds = screen.frame
-            origin.x = min(max(origin.x, bounds.minX + 8), bounds.maxX - size.width - 8)
-            origin.y = min(max(origin.y, bounds.minY + 8), bounds.maxY - size.height - 8)
-        }
-        panel.setFrame(CGRect(origin: origin, size: size), display: true)
+        let center = CGPoint(x: anchor.midX, y: anchor.midY)
+        let screen = NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? CGRect(origin: .zero, size: CGSize(width: 1440, height: 900))
+        panel.setFrame(Self.frame(size: size, visibleFrame: visible), display: true)
 
         panel.alphaValue = 0
         panel.orderFrontRegardless()
@@ -62,6 +59,15 @@ final class Toast {
         }
         isHovered = false
         scheduleHide(after: duration)
+    }
+
+    /// 距离屏幕可用区域底边（程序坞上方）的距离。
+    nonisolated static let bottomMargin: CGFloat = 56
+
+    /// 提示的位置：`visibleFrame`（屏幕去掉菜单栏和程序坞）底部居中。
+    nonisolated static func frame(size: CGSize, visibleFrame: CGRect) -> CGRect {
+        CGRect(x: (visibleFrame.midX - size.width / 2).rounded(), y: visibleFrame.minY + bottomMargin,
+               width: size.width, height: size.height)
     }
 
     /// 「不再显示」：关闭完成提示，并告诉用户在哪里重新打开。

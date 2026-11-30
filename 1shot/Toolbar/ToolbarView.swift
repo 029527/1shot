@@ -102,6 +102,7 @@ final class ToolbarView: NSView {
     weak var delegate: ToolbarViewDelegate?
 
     private var buttons: [ToolbarItem: ToolbarButton] = [:]
+    private var separatorLines: [NSView] = []
 
     /// 当前选中的绘图工具。
     var selectedTool: ToolbarItem? {
@@ -130,10 +131,8 @@ final class ToolbarView: NSView {
         super.init(frame: CGRect(origin: .zero, size: size))
 
         wantsLayer = true
-        layer?.backgroundColor = NSColor(white: 0.98, alpha: 0.97).cgColor
         layer?.cornerRadius = 7
         layer?.borderWidth = 0.5
-        layer?.borderColor = NSColor(white: 0, alpha: 0.12).cgColor
         shadow = {
             let shadow = NSShadow()
             shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
@@ -154,9 +153,25 @@ final class ToolbarView: NSView {
         for sx in separators {
             let line = NSView(frame: CGRect(x: sx - 0.5, y: Self.padding + 6, width: 1, height: Self.buttonSize - 12))
             line.wantsLayer = true
-            line.layer?.backgroundColor = NSColor(white: 0, alpha: 0.15).cgColor
             addSubview(line)
+            separatorLines.append(line)
         }
+        applyTheme()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyTheme()
+    }
+
+    /// 图层颜色跟随浅色 / 深色外观。
+    private func applyTheme() {
+        layer?.backgroundColor = ControlTheme.cgColor(ControlTheme.barBackground, for: self)
+        layer?.borderColor = ControlTheme.cgColor(ControlTheme.barBorder, for: self)
+        for line in separatorLines {
+            line.layer?.backgroundColor = ControlTheme.cgColor(ControlTheme.separator, for: self)
+        }
+        buttons.values.forEach { $0.updateAppearance() }
     }
 
     @available(*, unavailable)
@@ -166,8 +181,10 @@ final class ToolbarView: NSView {
 
     /// 换一个按钮的悬停提示（同一个按钮在不同场景含义不同，比如贴图里的 ✕ 是关闭贴图）。
     func setToolTip(_ toolTip: String, for item: ToolbarItem) {
-        buttons[item]?.toolTip = toolTip
+        buttons[item]?.tip = toolTip
     }
+
+    func tip(for item: ToolbarItem) -> String? { buttons[item]?.tip }
 
     func setEnabled(_ enabled: Bool, for item: ToolbarItem) {
         buttons[item]?.isEnabled = enabled
@@ -185,17 +202,15 @@ final class ToolbarView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// 工具栏按钮：SF Symbol 图标，选中时蓝底，悬停时灰底。
-final class ToolbarButton: NSButton {
+/// 工具栏按钮：SF Symbol 图标，选中时蓝底，悬停时灰底；悬停提示显示名称和快捷键。
+final class ToolbarButton: TipButton {
     let item: ToolbarItem
 
     var isSelectedTool = false {
         didSet { updateAppearance() }
     }
 
-    private var isHovered = false {
-        didSet { updateAppearance() }
-    }
+    override func hoverChanged() { updateAppearance() }
 
     override var isEnabled: Bool {
         didSet { updateAppearance() }
@@ -208,7 +223,7 @@ final class ToolbarButton: NSButton {
         bezelStyle = .regularSquare
         imagePosition = .imageOnly
         title = ""
-        toolTip = item.toolTip
+        tip = item.toolTip
         refusesFirstResponder = true
         setAccessibilityLabel(item.title)
         image = Self.image(for: item)
@@ -221,8 +236,6 @@ final class ToolbarButton: NSButton {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     /// SF Symbol；水印没有合适的符号，画三道斜线（模板图，跟随按钮颜色）。
     static func image(for item: ToolbarItem) -> NSImage? {
@@ -248,40 +261,35 @@ final class ToolbarButton: NSButton {
             .withSymbolConfiguration(config)
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
-                                       owner: self))
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateAppearance()
     }
 
-    override func mouseEntered(with event: NSEvent) { isHovered = true }
-    override func mouseExited(with event: NSEvent) { isHovered = false }
-
-    private func updateAppearance() {
+    func updateAppearance() {
         let accent = OverlayView.accentColor
         let tint: NSColor
         if !isEnabled {
-            tint = NSColor(white: 0, alpha: 0.25)
+            tint = ControlTheme.disabledIcon
         } else if isSelectedTool {
             tint = accent
         } else {
             switch item {
-            case .done: tint = NSColor(srgbRed: 0.1, green: 0.65, blue: 0.3, alpha: 1)
-            case .cancel: tint = NSColor(srgbRed: 0.85, green: 0.2, blue: 0.2, alpha: 1)
-            default: tint = NSColor(white: 0.2, alpha: 1)
+            case .done: tint = ControlTheme.done
+            case .cancel: tint = ControlTheme.cancel
+            default: tint = ControlTheme.icon
             }
         }
         contentTintColor = tint
 
         let background: NSColor
         if isSelectedTool {
-            background = accent.withAlphaComponent(0.15)
+            background = accent.withAlphaComponent(0.18)
         } else if isHovered, isEnabled {
-            background = NSColor(white: 0, alpha: 0.07)
+            background = ControlTheme.hover
         } else {
             background = .clear
         }
-        layer?.backgroundColor = background.cgColor
+        layer?.backgroundColor = ControlTheme.cgColor(background, for: self)
     }
 }

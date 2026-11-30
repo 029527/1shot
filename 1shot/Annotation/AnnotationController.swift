@@ -293,6 +293,11 @@ final class AnnotationController {
             editDrag = EditDrag(start: point, original: shape, handle: index, snapshot: document.snapshot)
             return true
         }
+        // 已经选中的标注（可能是别的工具画的）：拖动移动它。
+        if let shape = selectedShape, shape.tool != tool, shape.hitTest(point, tolerance: 4) {
+            editDrag = EditDrag(start: point, original: shape, handle: nil, snapshot: document.snapshot)
+            return true
+        }
         // 点中同类的已有标注：选中它再编辑，而不是再画一个。
         if let hit = editableShape(at: point, for: tool) {
             if tool == .text, hit is TextShape {
@@ -340,6 +345,12 @@ final class AnnotationController {
         canvas.inProgress = nil
         if let shape = builder.makeShape() {
             document.add(shape)
+            syncCanvas()
+            onChange?()
+        } else if builder.tool.selectsOnClick, let hit = document.shape(at: point, tolerance: 4) {
+            // 没拖动（单击）落在别的工具画的标注上：选中它，之后可以拖动、改样式、删除。
+            // 按住拖动仍然是画新的，比如从矩形的边上拉出一个箭头。
+            selectedShapeID = hit.id
             syncCanvas()
             onChange?()
         }
@@ -448,6 +459,9 @@ final class AnnotationController {
     func editCursor(at point: CGPoint) -> NSCursor? {
         if let drag = editDrag { return drag.handle == nil ? .closedHand : .crosshair }
         if let shape = selectedShape, handleIndex(of: shape, at: point) != nil { return .crosshair }
+        if let tool, let shape = selectedShape, shape.tool != tool, shape.hitTest(point, tolerance: 4) {
+            return .openHand
+        }
         if let tool {
             // 选着工具：悬停在同类标注上提示可以选中（文字显示 I 形光标）。
             guard let hit = editableShape(at: point, for: tool) else { return nil }

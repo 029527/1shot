@@ -170,6 +170,7 @@ final class OverlayController {
         }
         toolbar.isHidden = true
         toolbar.removeFromSuperview()
+        HoverTip.shared.hide()
         capture = nil
         model = nil
         feedbackResetWork?.cancel()
@@ -311,7 +312,7 @@ final class OverlayController {
                 chrome.highlight = local
                 chrome.border = local
                 chrome.borderWidth = isHovering ? 3 : 1.5
-                if model.state == .selected, !model.isLocked {
+                if model.canResize {
                     chrome.handles = SelectionHandle.allCases.map { $0.point(in: local) }
                 }
                 let pixelSize = geometry.integralPixelRect(fromLocal: local).size
@@ -371,7 +372,7 @@ final class OverlayController {
 
     private var isMagnifierVisible: Bool {
         guard let model else { return false }
-        return !model.isLocked && (model.state == .hovering || model.state == .dragging || model.isAdjusting)
+        return model.state == .hovering || model.state == .dragging || model.isAdjusting
     }
 
     /// 光标是否在工具栏 / 属性条上。
@@ -387,7 +388,9 @@ final class OverlayController {
             NSCursor.arrow.set()
             return
         }
-        if let custom = annotationCursor() {
+        // 选区的控制点优先于标注（两者重叠时拖的是选区）。
+        if !model.isAdjusting, !annotations.isDrawing, !annotations.isEditingShape,
+           model.handle(at: mouse) == nil, let custom = annotationCursor() {
             custom.set()
             return
         }
@@ -542,6 +545,7 @@ extension OverlayController: OverlayViewDelegate {
 
         // 没有选中工具：点在已有图形上则选中 / 移动 / 拖控制点。
         if annotations.tool == nil, model?.state == .selected || model?.state == .annotating,
+           model?.handle(at: point) == nil,
            let local = localPoint(point), annotations.beginEdit(at: local) {
             render()
             updateCursor()
@@ -595,6 +599,19 @@ extension OverlayController: OverlayViewDelegate {
     func overlayView(_ view: OverlayView, rightMouseDownAt point: CGPoint) {
         guard model != nil else { return }
         mouse = point
+        // 已有标注：右键逐级退回，不丢掉已经画好的内容（退出截图用 Esc 或工具栏的 ✕）。
+        if model?.isLocked == true {
+            if annotations.isEditingText {
+                annotations.finishTextEditing()
+            } else if annotations.selectedShape != nil {
+                annotations.deselectShape()
+            } else if let tool = annotations.tool {
+                annotations.toggle(tool)
+            }
+            render()
+            updateCursor()
+            return
+        }
         switch model?.rightClick(at: point) {
         case .cancel:
             Log.overlay.notice("右键：退出截图")

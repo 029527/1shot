@@ -209,15 +209,25 @@ final class SelectionModelTests: XCTestCase {
         XCTAssertEqual(model.state, .cancelled)
     }
 
-    func testLockedSelectionCannotChange() {
+    func testLockedSelectionCanOnlyBeResized() {
         var model = selectedModel()
         model.lock()
         XCTAssertEqual(model.state, .annotating)
+        // 不能微调、不能拖动移动、不能在外面重新框选。
         XCTAssertFalse(model.nudge(dx: 1, dy: 0))
         drag(&model, from: CGPoint(x: 200, y: 150), to: CGPoint(x: 260, y: 150))
         XCTAssertEqual(model.selection, CGRect(x: 100, y: 100, width: 200, height: 100))
-        XCTAssertNil(model.handle(at: CGPoint(x: 100, y: 100)))
+        drag(&model, from: CGPoint(x: 400, y: 400), to: CGPoint(x: 500, y: 500))
+        XCTAssertEqual(model.selection, CGRect(x: 100, y: 100, width: 200, height: 100))
+        XCTAssertEqual(model.cursorKind(at: CGPoint(x: 200, y: 150)), .crosshair, "选区内不显示移动的手形")
         XCTAssertEqual(model.rightClick(at: .zero), .ignored)
+
+        // 仍然可以拖控制点改大小。
+        XCTAssertEqual(model.handle(at: CGPoint(x: 300, y: 100)), .bottomRight)
+        drag(&model, from: CGPoint(x: 300, y: 100), to: CGPoint(x: 340, y: 80))
+        XCTAssertEqual(model.selection, CGRect(x: 100, y: 80, width: 240, height: 120))
+        XCTAssertEqual(model.state, .annotating)
+        XCTAssertTrue(model.isLocked)
     }
 
     func testFinishAndCancel() {

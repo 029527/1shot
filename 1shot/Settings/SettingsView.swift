@@ -48,10 +48,12 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @State private var pane: SettingsPane?
     var openHistory: () -> Void = {}
+    var openGuide: () -> Void = {}
 
-    init(pane: SettingsPane = .general, openHistory: @escaping () -> Void = {}) {
+    init(pane: SettingsPane = .general, openHistory: @escaping () -> Void = {}, openGuide: @escaping () -> Void = {}) {
         _pane = State(initialValue: pane)
         self.openHistory = openHistory
+        self.openGuide = openGuide
     }
 
     var body: some View {
@@ -67,7 +69,7 @@ struct SettingsView: View {
         } detail: {
             Group {
                 switch pane ?? .general {
-                case .general: GeneralPane(openHistory: openHistory)
+                case .general: GeneralPane(openHistory: openHistory, openGuide: openGuide)
                 case .shortcuts: ShortcutsPane()
                 case .output: OutputPane()
                 case .effects: EffectsPane()
@@ -131,6 +133,7 @@ private struct SettingRow<Trailing: View>: View {
 
 private struct GeneralPane: View {
     var openHistory: () -> Void
+    var openGuide: () -> Void
 
     @AppStorage(Preferences.Key.showToast) private var showToast = true
     @AppStorage(Preferences.Key.keepHistory) private var keepHistory = true
@@ -213,6 +216,13 @@ private struct GeneralPane: View {
                 HStack {
                     Spacer()
                     Button(String(localized: "打开截图历史…"), action: openHistory)
+                }
+            }
+
+            Section {
+                SettingRow(title: String(localized: "使用指南"),
+                        detail: String(localized: "权限怎么开、快捷键怎么改、截图时的基本操作。")) {
+                    Button(String(localized: "打开使用指南…"), action: openGuide)
                 }
             }
         }
@@ -565,11 +575,14 @@ final class SettingsWindowController {
     static let size = CGSize(width: 740, height: 560)
 
     var openHistory: () -> Void = {}
+    var openGuide: () -> Void = {}
     private var window: NSWindow?
 
     func show(pane: SettingsPane? = nil) {
         if window == nil || pane != nil {
-            let rootView = SettingsView(pane: pane ?? .general, openHistory: { [weak self] in self?.openHistory() })
+            let rootView = SettingsView(pane: pane ?? .general,
+                                        openHistory: { [weak self] in self?.openHistory() },
+                                        openGuide: { [weak self] in self?.openGuide() })
             if let window {
                 window.contentViewController = NSHostingController(rootView: rootView)
             } else {

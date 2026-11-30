@@ -71,6 +71,30 @@ final class ReselectTests: XCTestCase {
         XCTAssertEqual(controller.document.shapes.count, 2, "箭头从矩形边上开始画，不会选中矩形")
     }
 
+    func testClickWithDifferentToolSelectsShapeThenDragMovesIt() throws {
+        controller.toggle(.rectangle)
+        drag(from: CGPoint(x: 20, y: 20), to: CGPoint(x: 120, y: 100))
+        controller.toggle(.arrow)
+
+        // 单击矩形的边：选中它，不新增图形。
+        drag(from: CGPoint(x: 20, y: 60), to: CGPoint(x: 20, y: 60))
+        XCTAssertEqual(controller.document.shapes.count, 1)
+        XCTAssertTrue(controller.selectedShape is RectangleShape)
+        XCTAssertEqual(controller.tool, .arrow, "工具保持选中")
+
+        // 选中后拖它：移动，而不是画箭头。
+        drag(from: CGPoint(x: 20, y: 60), to: CGPoint(x: 50, y: 60))
+        XCTAssertEqual(controller.document.shapes.count, 1)
+        let moved = try XCTUnwrap(controller.document.shapes.first as? RectangleShape)
+        XCTAssertEqual(moved.rect.origin, CGPoint(x: 50, y: 20))
+
+        // 单击空白处取消选中，之后从矩形的边上拖动又是画箭头。
+        drag(from: CGPoint(x: 250, y: 180), to: CGPoint(x: 250, y: 180))
+        XCTAssertNil(controller.selectedShape)
+        drag(from: CGPoint(x: 50, y: 60), to: CGPoint(x: 110, y: 60))
+        XCTAssertEqual(controller.document.shapes.count, 2)
+    }
+
     func testSelectedShapeHandleResizesWithToolActive() throws {
         controller.toggle(.spotlight)
         drag(from: CGPoint(x: 20, y: 20), to: CGPoint(x: 120, y: 100))

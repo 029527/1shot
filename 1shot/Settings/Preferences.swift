@@ -120,6 +120,7 @@ enum Preferences {
         static let lastUpdateCheck = "lastUpdateCheck"
         static let updatedFromVersion = "updatedFromVersion"
         static let showMenuBarIcon = "showMenuBarIcon"
+        static let onboardingStage = "onboardingStage"
     }
 
     static var defaults: UserDefaults { .standard }
@@ -138,6 +139,13 @@ enum Preferences {
             Key.autoInstallUpdates: true,
             Key.showMenuBarIcon: true,
         ])
+    }
+
+    /// 使用指南显示到哪一步（见 `OnboardingWindowController.Stage`）。
+    @MainActor
+    static var onboardingStage: OnboardingWindowController.Stage {
+        get { OnboardingWindowController.Stage(rawValue: defaults.integer(forKey: Key.onboardingStage)) ?? .notShown }
+        set { defaults.set(newValue.rawValue, forKey: Key.onboardingStage) }
     }
 
     /// 在菜单栏显示图标（默认开）。用户按住 ⌘ 把图标拖出菜单栏时也会改成关。

@@ -64,6 +64,15 @@ enum AnnotationTool: String, CaseIterable {
         }
     }
 
+    /// 靠拖动画出来的工具：单击画不出东西，所以单击用来选中光标下的已有标注（不限工具）。
+    /// 画笔类、文字、序号的单击本身就有含义，不在此列。
+    var selectsOnClick: Bool {
+        switch self {
+        case .rectangle, .ellipse, .arrow, .spotlight: return true
+        default: return false
+        }
+    }
+
     /// 只作用于整张图、不需要在画布上拖动的工具。
     var isDocumentLevel: Bool { self == .watermark }
 }

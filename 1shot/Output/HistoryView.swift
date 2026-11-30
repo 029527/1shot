@@ -88,8 +88,8 @@ private struct HistoryCard: View {
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_Hans")
-        // 按当前语言的习惯排列（中文「11月22日 05:01:02」，英文「Nov 22, 05:01:02」）。
+        // 按界面语言的习惯排列（中文「11月22日 05:01:02」，英文「Nov 22, 05:01:02」）。
+        formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "zh-Hans")
         formatter.setLocalizedDateFormatFromTemplate("MMMdHHmmss")
         return formatter
     }()

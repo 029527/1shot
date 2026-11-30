@@ -36,10 +36,8 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(white: 0.98, alpha: 0.97).cgColor
         layer?.cornerRadius = 7
         layer?.borderWidth = 0.5
-        layer?.borderColor = NSColor(white: 0, alpha: 0.12).cgColor
         shadow = {
             let shadow = NSShadow()
             shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
@@ -47,15 +45,12 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
             shadow.shadowOffset = CGSize(width: 0, height: -2)
             return shadow
         }()
-        // 属性条始终是浅色背景，控件也固定浅色外观。
-        appearance = NSAppearance(named: .aqua)
-
         for level in SizeLevel.allCases {
             sizeButtons.append(makeButton(.size(level), tag: level.rawValue, action: #selector(sizeClicked(_:))))
         }
         for (index, color) in Palette.colors.enumerated() {
             let button = makeButton(.color(color), tag: index, action: #selector(colorClicked(_:)))
-            button.toolTip = Palette.names[index]
+            button.tip = Palette.names[index]
             colorButtons.append(button)
         }
         let shapes: [(String, String)] = [
@@ -64,7 +59,7 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
         ]
         for (index, (symbol, name)) in shapes.enumerated() {
             let button = makeButton(.symbol(symbol), tag: index, action: #selector(shapeClicked(_:)))
-            button.toolTip = name
+            button.tip = name
             shapeButtons.append(button)
         }
         let effects: [(String, String)] = [
@@ -72,7 +67,7 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
         ]
         for (index, (symbol, name)) in effects.enumerated() {
             let button = makeButton(.symbol(symbol), tag: index, action: #selector(effectClicked(_:)))
-            button.toolTip = name
+            button.tip = name
             effectButtons.append(button)
         }
         let modes: [(String, String)] = [
@@ -80,13 +75,13 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
         ]
         for (index, (symbol, name)) in modes.enumerated() {
             let button = makeButton(.symbol(symbol), tag: index, action: #selector(modeClicked(_:)))
-            button.toolTip = name
+            button.tip = name
             modeButtons.append(button)
         }
 
         for label in [amountTitle, amountValue] {
             label.font = .systemFont(ofSize: 12)
-            label.textColor = NSColor(white: 0.25, alpha: 1)
+            label.textColor = ControlTheme.label
             addSubview(label)
         }
         amountValue.alignment = .right
@@ -106,6 +101,23 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
         addSubview(textField)
 
         configure(tool: .rectangle, style: style)
+        applyTheme()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyTheme()
+    }
+
+    /// 图层颜色跟随浅色 / 深色外观。
+    private func applyTheme() {
+        layer?.backgroundColor = ControlTheme.cgColor(ControlTheme.barBackground, for: self)
+        layer?.borderColor = ControlTheme.cgColor(ControlTheme.barBorder, for: self)
+        for line in separators {
+            line.layer?.backgroundColor = ControlTheme.cgColor(ControlTheme.separator, for: self)
+        }
+        needsDisplay = true
+        subviews.forEach { $0.needsDisplay = true }
     }
 
     @available(*, unavailable)
@@ -142,7 +154,7 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
             if separatorIndex == separators.count {
                 let line = NSView()
                 line.wantsLayer = true
-                line.layer?.backgroundColor = NSColor(white: 0, alpha: 0.15).cgColor
+                line.layer?.backgroundColor = ControlTheme.cgColor(ControlTheme.separator, for: self)
                 addSubview(line)
                 separators.append(line)
             }
@@ -197,7 +209,7 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
             : [String(localized: "细"), String(localized: "中"), String(localized: "粗")]
         for button in sizeButtons {
             button.isTextTool = tool == .text
-            button.toolTip = sizeNames[button.tag]
+            button.tip = sizeNames[button.tag]
         }
         place(sizeButtons, visible: showSizes, chosen: style.size.rawValue)
 
@@ -299,7 +311,7 @@ final class StylePanelView: NSView, NSTextFieldDelegate {
 }
 
 /// 属性条里的一个按钮：粗细圆点 / 字号 A / 颜色块 / 选项图标。
-final class StyleButton: NSButton {
+final class StyleButton: TipButton {
     enum Kind {
         case size(SizeLevel)
         case color(PaletteColor)
@@ -323,7 +335,7 @@ final class StyleButton: NSButton {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hoverChanged() { needsDisplay = true }
 
     override func draw(_ dirtyRect: NSRect) {
         let rect = bounds.insetBy(dx: 3, dy: 3)
@@ -333,10 +345,13 @@ final class StyleButton: NSButton {
         case .color: highlightsBackground = false
         }
         if isChosen, highlightsBackground {
-            OverlayView.accentColor.withAlphaComponent(0.15).setFill()
+            OverlayView.accentColor.withAlphaComponent(0.18).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
+        } else if isHovered {
+            ControlTheme.hover.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
         }
-        let tint = isChosen ? OverlayView.accentColor : NSColor(white: 0.25, alpha: 1)
+        let tint = isChosen ? OverlayView.accentColor : ControlTheme.icon
 
         switch kind {
         case .size(let level):
@@ -357,7 +372,7 @@ final class StyleButton: NSButton {
         case .symbol(let name):
             let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
                 .applying(.init(paletteColors: [tint]))
-            guard let image = NSImage(systemSymbolName: name, accessibilityDescription: toolTip)?
+            guard let image = NSImage(systemSymbolName: name, accessibilityDescription: tip)?
                 .withSymbolConfiguration(config) else { return }
             let size = image.size
             image.draw(in: CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
@@ -368,7 +383,7 @@ final class StyleButton: NSButton {
             color.nsColor.setFill()
             let path = NSBezierPath(roundedRect: swatch, xRadius: 3, yRadius: 3)
             path.fill()
-            NSColor(white: 0, alpha: 0.2).setStroke()
+            ControlTheme.swatchBorder.setStroke()
             path.lineWidth = 0.5
             path.stroke()
             if isChosen {
