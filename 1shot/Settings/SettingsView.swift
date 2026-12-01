@@ -14,8 +14,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return String(localized: "通用")
         case .shortcuts: return String(localized: "快捷键")
-        case .output: return String(localized: "完成截图后")
-        case .effects: return String(localized: "圆角与阴影")
+        // 侧边栏名称保持 2～3 个字，长短接近；具体内容写在每页顶部的说明里。
+        case .output: return String(localized: "输出")
+        case .effects: return String(localized: "美化")
         case .about: return String(localized: "关于")
         }
     }
@@ -354,7 +355,7 @@ private struct ShortcutsPane: View {
     ]
 }
 
-// MARK: - 完成截图后
+// MARK: - 输出
 
 private struct OutputPane: View {
     @AppStorage(Preferences.Key.autoCopy) private var autoCopy = true

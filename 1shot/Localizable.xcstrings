@@ -467,12 +467,12 @@
         }
       }
     },
-    "圆角与阴影": {
+    "美化": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corners & Shadow"
+            "value": "Effects"
           }
         }
       }
@@ -657,12 +657,12 @@
         }
       }
     },
-    "完成截图后": {
+    "输出": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After Capture"
+            "value": "Output"
           }
         }
       }
