@@ -15,6 +15,40 @@ final class InteractionPolishTests: XCTestCase {
         XCTAssertFalse(Controller.shouldShowAtLaunch(stage: .done, hasScreenRecordingAccess: false))
     }
 
+    // MARK: 打开 1shot 时的入口
+
+    func testReopenUsesMenuBarOnlyWhenIconIsUsable() {
+        XCTAssertEqual(OpenEntry.onReopen(showsIcon: true, iconObscured: false), .menuBarMenu)
+        XCTAssertEqual(OpenEntry.onReopen(showsIcon: false, iconObscured: false), .settings, "图标关掉了：打开设置")
+        XCTAssertEqual(OpenEntry.onReopen(showsIcon: true, iconObscured: true), .settings, "图标被挤掉看不见：打开设置")
+    }
+
+    func testLaunchShowsSettingsOnlyWhenUserOpensWithIconHidden() {
+        XCTAssertEqual(OpenEntry.onLaunch(showsIcon: false, launchedAtLogin: false, relaunched: false, showingGuide: false), .settings)
+        XCTAssertEqual(OpenEntry.onLaunch(showsIcon: true, launchedAtLogin: false, relaunched: false, showingGuide: false), .none)
+        XCTAssertEqual(OpenEntry.onLaunch(showsIcon: false, launchedAtLogin: true, relaunched: false, showingGuide: false), .none,
+                       "开机自动启动不弹窗口")
+        XCTAssertEqual(OpenEntry.onLaunch(showsIcon: false, launchedAtLogin: false, relaunched: true, showingGuide: false), .none,
+                       "更新、切换语言后的自动重启不弹窗口")
+        XCTAssertEqual(OpenEntry.onLaunch(showsIcon: false, launchedAtLogin: false, relaunched: false, showingGuide: true), .none,
+                       "使用指南已经在显示")
+    }
+
+    func testRelaunchMarkerIsConsumedOnceAndExpires() {
+        let testDefaults = TestDefaults()
+        defer { testDefaults.cleanUp() }
+        let defaults = testDefaults.defaults
+        let now = Date()
+        XCTAssertFalse(AppRelauncher.consumeRelaunchMarker(defaults: defaults, now: now))
+        AppRelauncher.markRelaunch(defaults: defaults, now: now)
+        XCTAssertTrue(AppRelauncher.consumeRelaunchMarker(defaults: defaults, now: now.addingTimeInterval(3)))
+        XCTAssertFalse(AppRelauncher.consumeRelaunchMarker(defaults: defaults, now: now.addingTimeInterval(4)), "只用一次")
+        AppRelauncher.markRelaunch(defaults: defaults, now: now)
+        XCTAssertFalse(AppRelauncher.consumeRelaunchMarker(defaults: defaults,
+                                                           now: now.addingTimeInterval(AppRelauncher.markerLifetime + 1)),
+                       "太久以前的标记（比如重启失败）不算")
+    }
+
     // MARK: 悬停提示
 
     private let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)

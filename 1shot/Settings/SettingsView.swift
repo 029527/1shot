@@ -216,7 +216,7 @@ private struct GeneralPane: View {
                         .foregroundStyle(.red)
                 }
                 SettingRow(title: String(localized: "在菜单栏显示图标"),
-                        detail: String(localized: "关闭后快捷键照常可用；再次打开 1shot 会打开这个设置窗口。")) {
+                        detail: String(localized: "关闭后快捷键照常可用；从启动台或「应用程序」打开 1shot 会显示这个设置窗口。")) {
                     Toggle("", isOn: $showMenuBarIcon).labelsHidden().toggleStyle(.switch)
                 }
                 if showMenuBarIcon && menuBarIcon.isObscured {

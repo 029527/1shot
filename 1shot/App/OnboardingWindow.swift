@@ -30,13 +30,16 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    func showAtLaunchIfNeeded() {
+    /// 返回是否显示了。
+    @discardableResult
+    func showAtLaunchIfNeeded() -> Bool {
         if Self.shouldShowAtLaunch(stage: Preferences.onboardingStage,
                                    hasScreenRecordingAccess: PermissionChecker.hasScreenRecordingAccess) {
             show()
-        } else {
-            Preferences.onboardingStage = .done
+            return true
         }
+        Preferences.onboardingStage = .done
+        return false
     }
 
     func show() {

@@ -15,6 +15,31 @@ final class MenuBarIconStatus: ObservableObject {
     @Published fileprivate(set) var isObscured = false
 }
 
+/// 用户打开 1shot 时（启动台、访达、Spotlight、程序坞）该给什么入口。
+///
+/// 菜单栏图标是平时的入口；用户关掉了图标、或者图标被系统挤掉看不见时，打开 1shot 就直接显示设置窗口，
+/// 免得没有任何地方可以进设置。开机自动启动、更新或切换语言后的自动重启不算「用户打开」，不弹窗口。
+enum OpenEntry: Equatable {
+    /// 什么都不显示（开机启动、自动重启，或者使用指南已经在显示）。
+    case none
+    /// 打开设置窗口。
+    case settings
+    /// 展开菜单栏图标的菜单，告诉用户入口在这里。
+    case menuBarMenu
+
+    /// 已经在运行时再次打开 1shot。
+    static func onReopen(showsIcon: Bool, iconObscured: Bool) -> OpenEntry {
+        showsIcon && !iconObscured ? .menuBarMenu : .settings
+    }
+
+    /// 1shot 刚启动。
+    static func onLaunch(showsIcon: Bool, launchedAtLogin: Bool, relaunched: Bool, showingGuide: Bool) -> OpenEntry {
+        guard !launchedAtLogin, !relaunched, !showingGuide else { return .none }
+        // 图标显示着：启动后它就在菜单栏里，不用额外提示。
+        return showsIcon ? .none : .settings
+    }
+}
+
 /// 菜单栏图标与菜单：截图、截图并复制、贴图、截图历史、打开保存目录、设置…、退出。
 ///
 /// 显示规则参考 Maccy、Rectangle 等开源菜单栏 App：
@@ -90,6 +115,16 @@ final class StatusBarController: NSObject {
     }
 
     // MARK: 显示 / 隐藏
+
+    /// 图标在设置里是打开的（是否被挤掉看 `MenuBarIconStatus`）。
+    var isIconVisible: Bool { statusItem.isVisible }
+
+    /// 展开图标的菜单（再次打开 1shot 时用，告诉用户入口在菜单栏）。
+    func showMenu() {
+        guard statusItem.isVisible, let button = statusItem.button else { return }
+        // 等「打开 App」这次激活处理完再展开，否则菜单会立即收起。
+        DispatchQueue.main.async { button.performClick(nil) }
+    }
 
     private func applyPreference() {
         let shouldShow = Preferences.showMenuBarIcon

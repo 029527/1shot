@@ -93,14 +93,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.app.notice("1shot 已启动，屏幕录制权限：\(PermissionChecker.hasScreenRecordingAccess, privacy: .public)")
 
         // 第一次打开：显示使用指南（权限、快捷键、基本操作）。
-        onboarding.showAtLaunchIfNeeded()
+        let showingGuide = onboarding.showAtLaunchIfNeeded()
+
+        // 用户自己打开、并且关掉了菜单栏图标：直接显示设置窗口，不然找不到入口。
+        let relaunched = AppRelauncher.consumeRelaunchMarker()
+        let entry = OpenEntry.onLaunch(showsIcon: Preferences.showMenuBarIcon, launchedAtLogin: Self.launchedAtLogin,
+                                       relaunched: relaunched, showingGuide: showingGuide)
+        Log.app.notice("启动入口：\(String(describing: entry), privacy: .public)（开机启动 \(Self.launchedAtLogin, privacy: .public)，自动重启 \(relaunched, privacy: .public)）")
+        if entry == .settings { settingsWindow.show(pane: .general) }
     }
 
-    /// 在启动台、Finder、Spotlight 等处再次打开 1shot：打开设置窗口。
-    /// 菜单栏图标被隐藏或被刘海挤掉时，这是找回入口的办法（与 Rectangle、Maccy 的做法一致）。
+    /// 在启动台、Finder、Spotlight 等处再次打开 1shot：
+    /// 菜单栏图标能用时展开它的菜单；图标关掉了或被挤掉看不见时打开设置窗口（找回入口的办法）。
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settingsWindow.show()
+        let entry = OpenEntry.onReopen(showsIcon: statusBar?.isIconVisible ?? false,
+                                       iconObscured: MenuBarIconStatus.shared.isObscured)
+        Log.app.notice("再次打开：\(String(describing: entry), privacy: .public)")
+        switch entry {
+        case .menuBarMenu: statusBar?.showMenu()
+        case .settings: settingsWindow.show()
+        case .none: break
+        }
         return true
+    }
+
+    /// 本次启动是不是开机时的登录项自动启动（系统在启动事件里带上 `keyAELaunchedAsLogInItem`）。
+    /// 只在 applicationDidFinishLaunching 期间有效。
+    private static var launchedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     func applicationWillTerminate(_ notification: Notification) {

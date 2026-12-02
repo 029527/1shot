@@ -161,6 +161,7 @@ final class UpdateService: ObservableObject {
         guard let stagedApp, !replacementScheduled else { return }
         do {
             try UpdateInstaller.scheduleReplacement(with: stagedApp, relaunch: relaunch)
+            if relaunch { AppRelauncher.markRelaunch() }
             replacementScheduled = true
             Preferences.updatedFromVersion = currentVersion
             Log.app.notice("开始安装更新（重启：\(relaunch, privacy: .public)）")

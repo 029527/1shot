@@ -2027,12 +2027,12 @@
         }
       }
     },
-    "关闭后快捷键照常可用；再次打开 1shot 会打开这个设置窗口。": {
+    "关闭后快捷键照常可用；从启动台或「应用程序」打开 1shot 会显示这个设置窗口。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shortcuts keep working when it’s off. Opening 1shot again brings up this Settings window."
+            "value": "Shortcuts keep working when it’s off. Opening 1shot from Launchpad or the Applications folder shows this Settings window."
           }
         }
       }
