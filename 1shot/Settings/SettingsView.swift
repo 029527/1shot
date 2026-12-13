@@ -348,7 +348,7 @@ private struct ShortcutsPane: View {
         ("Enter / ⌘C", String(localized: "完成并复制")),
         ("⌘S", String(localized: "另存为")),
         ("⌘T", String(localized: "贴到桌面")),
-        ("⌘R", String(localized: "识别文字")),
+    ] + ToolbarItem.recognitionItems.map { ($0.shortcutHint, $0.title) } + [
         ("⌘L", String(localized: "长截图")),
         ("⌘Z / ⇧⌘Z", String(localized: "撤销 / 重做")),
         ("Esc", String(localized: "取消")),

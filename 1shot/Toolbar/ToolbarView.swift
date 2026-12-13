@@ -4,7 +4,7 @@ import AppKit
 enum ToolbarItem: CaseIterable, Hashable {
     case rectangle, ellipse, arrow, pen, highlighter, text, counter, mosaic, spotlight, watermark
     case undo, redo
-    case longScreenshot, ocr, pin
+    case longScreenshot, ocr, translate, pin
     case save, cancel, done
 
     var symbolName: String {
@@ -21,6 +21,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .watermark: return "watermark" // 自绘，见 `ToolbarButton.image(for:)`
         case .longScreenshot: return "arrow.up.and.down.text.horizontal"
         case .ocr: return "text.viewfinder"
+        case .translate: return "translate"
         case .pin: return "pin"
         case .undo: return "arrow.uturn.backward"
         case .redo: return "arrow.uturn.forward"
@@ -44,6 +45,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .watermark: return String(localized: "水印")
         case .longScreenshot: return String(localized: "长截图")
         case .ocr: return String(localized: "识别文字")
+        case .translate: return String(localized: "翻译")
         case .pin: return String(localized: "贴图到桌面")
         case .undo: return String(localized: "撤销")
         case .redo: return String(localized: "重做")
@@ -68,6 +70,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .watermark: return "W"
         case .longScreenshot: return "⌘L"
         case .ocr: return "⌘R"
+        case .translate: return "⇧⌘R"
         case .pin: return "⌘T"
         case .undo: return "⌘Z"
         case .redo: return "⇧⌘Z"
@@ -75,6 +78,11 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .cancel: return "Esc"
         case .done: return "Enter"
         }
+    }
+
+    static var recognitionItems: [ToolbarItem] {
+        if #available(macOS 15.0, *) { return [.ocr, .translate] }
+        return [.ocr]
     }
 
     var toolTip: String { String(localized: "\(title)（\(shortcutHint)）") }
@@ -190,6 +198,20 @@ final class ToolbarView: NSView {
         buttons[item]?.isEnabled = enabled
     }
 
+    func showTranslationProgress(_ progress: NSView?, translated: Bool) {
+        guard let button = buttons[.translate] else { return }
+        button.isSelectedTool = translated
+        button.image = progress == nil ? ToolbarButton.image(for: .translate) : nil
+        if let progress {
+            progress.setFrameOrigin(CGPoint(x: button.bounds.midX - progress.frame.width / 2,
+                                            y: button.bounds.midY - progress.frame.height / 2))
+            button.addSubview(progress)
+            button.tip = String(localized: "翻译中，点按取消")
+        } else {
+            button.tip = translated ? String(localized: "显示原图（⇧⌘R）") : ToolbarItem.translate.toolTip
+        }
+    }
+
     @objc private func buttonClicked(_ sender: ToolbarButton) {
         delegate?.toolbar(self, didClick: sender.item)
     }
@@ -208,6 +230,12 @@ final class ToolbarButton: TipButton {
 
     var isSelectedTool = false {
         didSet { updateAppearance() }
+    }
+
+    // 进度圈不拦截再次点击取消。
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return item == .translate && hit != nil ? self : hit
     }
 
     override func hoverChanged() { updateAppearance() }

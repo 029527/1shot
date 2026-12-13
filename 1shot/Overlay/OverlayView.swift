@@ -33,6 +33,8 @@ enum OverlayCommand {
     case pin
     /// ⌘R：识别文字。
     case ocr
+    /// ⇧⌘R：翻译选区 / 显示原图。
+    case translate
     /// ⌘L：长截图。
     case longScreenshot
 
@@ -46,6 +48,9 @@ enum OverlayCommand {
         case ("z", true): self = .redo
         case ("t", false): self = .pin
         case ("r", false): self = .ocr
+        case ("r", true):
+            guard #available(macOS 15.0, *) else { return nil }
+            self = .translate
         case ("l", false): self = .longScreenshot
         default: return nil
         }
@@ -117,6 +122,11 @@ final class OverlayView: NSView, AnnotationHost {
         canvas.setImage(image, scale: scale)
         update(chrome: OverlayChrome())
         magnifier.isHidden = true
+    }
+
+    func showTranslation(_ image: CGImage?, in rect: CGRect) {
+        canvas.translationLayer.frame = rect
+        canvas.translationLayer.contents = image
     }
 
     /// 释放截图内存。
@@ -241,6 +251,7 @@ final class PassthroughView: NSView {
 /// 只负责画图层，不接收事件。
 private final class CanvasView: NSView {
     private let imageLayer = CALayer()
+    let translationLayer = CALayer()
     private let dimLayer = CAShapeLayer()
     private let borderLayer = CAShapeLayer()
     private let handlesLayer = CAShapeLayer()
@@ -273,10 +284,10 @@ private final class CanvasView: NSView {
         labelText.truncationMode = .none
         labelBackground.addSublayer(labelText)
 
-        for sublayer in [imageLayer, dimLayer, borderLayer, handlesLayer, labelBackground] {
+        for sublayer in [imageLayer, translationLayer, dimLayer, borderLayer, handlesLayer, labelBackground] {
             layer?.addSublayer(sublayer)
         }
-        for sublayer in [imageLayer, dimLayer, borderLayer, handlesLayer, labelBackground, labelText] {
+        for sublayer in [imageLayer, translationLayer, dimLayer, borderLayer, handlesLayer, labelBackground, labelText] {
             sublayer.actions = Self.noAnimations
         }
     }

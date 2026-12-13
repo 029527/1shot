@@ -2616,6 +2616,76 @@
           }
         }
       }
+    },
+    "翻译": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate"
+          }
+        }
+      }
+    },
+    "翻译中，点按取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translating… Click to cancel"
+          }
+        }
+      }
+    },
+    "显示原图（⇧⌘R）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Original (⇧⌘R)"
+          }
+        }
+      }
+    },
+    "没有识别到可翻译的中文或英文": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Chinese or English text found to translate"
+          }
+        }
+      }
+    },
+    "翻译失败，请检查系统翻译语言包后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation failed. Check your downloaded translation languages and try again."
+          }
+        }
+      }
+    },
+    "译文与原文相同": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The translation is identical to the original"
+          }
+        }
+      }
+    },
+    "翻译中，点按翻译按钮可取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translating… Click the Translate button to cancel."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

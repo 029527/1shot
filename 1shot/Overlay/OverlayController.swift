@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// 协调多块屏幕的遮罩窗口：提前创建并复用；截图时铺满所有屏幕，
 /// 把输入事件交给 `SelectionModel`，再把结果画到每块屏幕上。
@@ -27,10 +28,28 @@ final class OverlayController {
         [.rectangle, .ellipse, .arrow, .pen, .highlighter, .text, .counter],
         [.mosaic, .spotlight, .watermark],
         [.undo, .redo],
-        [.longScreenshot, .ocr, .pin],
+        [.longScreenshot] + ToolbarItem.recognitionItems + [.pin],
         [.save, .cancel, .done],
     ])
     let annotations = AnnotationController()
+
+    // 翻译只在当前选区内有效。隐藏译文时保留结果，以便即时对照。
+    private var translation: SelectionTranslation?
+
+    private final class SelectionTranslation {
+        let region: CGRect
+        let view: OverlayView
+        let rect: CGRect
+        var progress: NSView?
+        var image: CGImage?
+        var visible = false
+
+        init(region: CGRect, view: OverlayView, rect: CGRect) {
+            self.region = region
+            self.view = view
+            self.rect = rect
+        }
+    }
 
     // 放大镜状态
     private var colorFormat: ColorFormat = .hex
@@ -169,6 +188,7 @@ final class OverlayController {
     private func hidePanels() {
         guard isPresenting else { return }
         isPresenting = false
+        resetTranslation()
         sessionWillEnd()
 
         for panel in panels.values {
@@ -208,12 +228,21 @@ final class OverlayController {
     private func composeImage(includeAnnotations: Bool = true)
         -> (image: CGImage, anchor: CGRect, scale: CGFloat)? {
         guard let active = activeSelection else { return nil }
+        // 中途的预览可能只翻译了几行，不能误当成完整结果导出。
+        if includeAnnotations, translation?.progress != nil {
+            Toast.shared.show(String(localized: "翻译中，点按翻译按钮可取消"), near: active.global)
+            return nil
+        }
         let image = ImageExporter.compose(
             image: active.display.image,
             geometry: active.display.geometry,
             selection: active.local,
             drawOverlays: { [weak self] context in
-                if includeAnnotations { self?.drawAnnotations(in: context) }
+                guard includeAnnotations, let self else { return }
+                if let translation, translation.visible, let image = translation.image {
+                    context.draw(image, in: translation.rect)
+                }
+                drawAnnotations(in: context)
             }
         )
         guard let image else { return nil }
@@ -283,9 +312,67 @@ final class OverlayController {
         }
     }
 
+    private func toggleTranslation() {
+        guard #available(macOS 15.0, *), let active = activeSelection,
+              let view = panels[active.display.displayID]?.overlayView else { return }
+        if let translation {
+            if translation.progress != nil {
+                resetTranslation()
+            } else {
+                translation.visible.toggle()
+                updateTranslation()
+            }
+            return
+        }
+
+        commitPendingEdits()
+        let geometry = active.display.geometry
+        let pixels = geometry.integralPixelRect(fromLocal: active.local)
+        guard let image = active.display.image.cropping(to: pixels) else { return }
+        let job = SelectionTranslation(region: active.global, view: view, rect: geometry.localRect(fromPixel: pixels))
+        translation = job
+        let progress = TranslationProgress(image: image) { [weak self, weak job] frame in
+            guard let job, self?.translation === job else { return }
+            job.view.showTranslation(frame, in: job.rect)
+        } completion: { [weak self, weak job] result in
+            guard let self, let job, self.translation === job else { return }
+            switch result {
+            case .success(let result):
+                job.progress?.removeFromSuperview()
+                job.progress = nil
+                job.image = result
+                job.visible = true
+                self.updateTranslation()
+            case .failure(let error):
+                self.resetTranslation()
+                Toast.shared.show(error.localizedDescription, near: job.region)
+            }
+        }
+        let host = NSHostingView(rootView: progress)
+        host.frame = CGRect(x: 0, y: 0, width: 20, height: 20)
+        job.progress = host
+        updateTranslation()
+    }
+
+    private func updateTranslation() {
+        guard let translation else { return }
+        translation.view.showTranslation(translation.visible ? translation.image : nil, in: translation.rect)
+        toolbar.showTranslationProgress(translation.progress, translated: translation.visible)
+        updateToolbarState()
+    }
+
+    private func resetTranslation() {
+        guard let job = translation else { return }
+        translation = nil
+        job.progress?.removeFromSuperview()
+        job.view.showTranslation(nil, in: .zero)
+        toolbar.showTranslationProgress(nil, translated: false)
+        updateToolbarState()
+    }
+
     /// 长截图：关闭遮罩，在选区位置滚动拼接。有标注时不可用（长图不带标注）。
     func startLongScreenshot() {
-        guard !annotations.hasAnnotations, let active = activeSelection, let captureService else { return }
+        guard canStartLongScreenshot, let active = activeSelection, let captureService else { return }
         commitPendingEdits()
         // 区域对齐到整像素，保证每帧尺寸一致。
         let geometry = active.display.geometry
@@ -305,6 +392,7 @@ final class OverlayController {
     func render() {
         guard let capture, let model else { return }
 
+        if let translation, translation.region != model.selection { resetTranslation() }
         let isHovering = model.state == .hovering
         let highlight = model.highlightedRect
         let activeIndex = isHovering ? model.hoverScreenIndex : model.selectionScreenIndex
@@ -488,11 +576,18 @@ final class OverlayController {
         updateCursor()
     }
 
+    private var canStartLongScreenshot: Bool {
+        !annotations.hasAnnotations && translation?.visible != true && translation?.progress == nil
+    }
+
     private func updateToolbarState() {
         toolbar.selectedTool = annotations.tool?.toolbarItem
         toolbar.setEnabled(annotations.document.canUndo, for: .undo)
         toolbar.setEnabled(annotations.document.canRedo, for: .redo)
-        toolbar.setEnabled(!annotations.hasAnnotations, for: .longScreenshot)
+        toolbar.setEnabled(canStartLongScreenshot, for: .longScreenshot)
+        for item in [ToolbarItem.save, .pin, .done] {
+            toolbar.setEnabled(translation?.progress == nil, for: item)
+        }
     }
 
     private func localPoint(_ global: CGPoint) -> CGPoint? {
@@ -747,6 +842,8 @@ extension OverlayController: OverlayViewDelegate {
             if hasSelection { pinToDesktop() }
         case .ocr:
             if hasSelection { recognizeText() }
+        case .translate:
+            if hasSelection { toggleTranslation() }
         case .longScreenshot:
             if hasSelection { startLongScreenshot() }
         case .undo, .redo:
@@ -787,6 +884,7 @@ extension OverlayController: ToolbarViewDelegate {
         case .redo: annotations.redo()
         case .pin: pinToDesktop()
         case .ocr: recognizeText()
+        case .translate: toggleTranslation()
         case .longScreenshot: startLongScreenshot()
         default:
             if let tool = AnnotationTool(item: item) { annotations.toggle(tool) }
