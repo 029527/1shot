@@ -39,6 +39,10 @@ final class LongScreenshotController {
         showControlPanel()
         Log.capture.notice("长截图开始：\(Int(region.width), privacy: .public) × \(Int(region.height), privacy: .public) pt")
 
+        startLoop()
+    }
+
+    private func startLoop() {
         loop = Task { [weak self] in
             while let self, self.isActive, !Task.isCancelled {
                 let stopwatch = Stopwatch()
@@ -60,7 +64,7 @@ final class LongScreenshotController {
             Log.capture.error("长截图截取失败：\(error.localizedDescription, privacy: .public)")
             return
         }
-        guard isActive else { return }
+        guard isActive, !Task.isCancelled else { return }
 
         if stitcher == nil {
             stitcher = ScrollStitcher(firstFrame: frame)
@@ -70,7 +74,7 @@ final class LongScreenshotController {
         guard let stitcher else { return }
         // 比对和拷贝放到后台线程，不卡界面。
         let result = await Task.detached(priority: .userInitiated) { stitcher.add(frame) }.value
-        guard isActive else { return }
+        guard isActive, !Task.isCancelled else { return }
         switch result {
         case .appended:
             state.update(preview: frame, height: stitcher.totalHeight, status: .scrolling)
@@ -85,19 +89,42 @@ final class LongScreenshotController {
         }
     }
 
-    /// 完成：拼出长图并按设置输出。
-    func finish() {
-        guard isActive else { return }
-        let stitcher = stitcher
-        let region = region
-        let scale = scale
-        teardown()
+    /// 等正在拼接的帧写完，再读取整张图。选择设备期间暂停截取，避免把系统窗口拼进去。
+    func finish(airDrop: Bool = false) {
+        guard isActive, let loop else { return }
+        self.loop = nil
+        loop.cancel()
+        controlPanel?.orderOut(nil)
+        borderWindow?.orderOut(nil)
+        Task {
+            await loop.value
+            guard isActive, self.loop == nil else { return }
+            output(airDrop: airDrop)
+        }
+    }
+
+    private func output(airDrop: Bool) {
         guard let image = stitcher?.makeImage() else {
+            teardown()
             Toast.shared.show(String(localized: "长截图没有截到内容"), near: region)
             return
         }
         Log.capture.notice("长截图完成：\(image.width, privacy: .public) × \(image.height, privacy: .public) px")
-        OutputPipeline.deliver(image, anchor: region, scale: scale)
+        guard airDrop else {
+            teardown()
+            OutputPipeline.deliver(image, anchor: region, scale: scale)
+            return
+        }
+        OutputPipeline.airDrop(image, anchor: region, scale: scale) { [weak self] sent in
+            guard let self, self.isActive, self.loop == nil else { return }
+            if sent {
+                self.teardown()
+            } else {
+                self.borderWindow?.orderFrontRegardless()
+                self.controlPanel?.orderFrontRegardless()
+                self.startLoop()
+            }
+        }
     }
 
     func cancel() {
@@ -151,6 +178,7 @@ final class LongScreenshotController {
         panel.contentViewController = NSHostingController(rootView: LongScreenshotPanelView(
             state: state,
             onFinish: { [weak self] in self?.finish() },
+            onAirDrop: { [weak self] in self?.finish(airDrop: true) },
             onCancel: { [weak self] in self?.cancel() }
         ))
 
@@ -206,6 +234,7 @@ final class LongScreenshotState: ObservableObject {
 private struct LongScreenshotPanelView: View {
     @ObservedObject var state: LongScreenshotState
     var onFinish: () -> Void
+    var onAirDrop: () -> Void
     var onCancel: () -> Void
 
     var body: some View {
@@ -234,6 +263,12 @@ private struct LongScreenshotPanelView: View {
             HStack {
                 Button(String(localized: "取消"), action: onCancel)
                 Spacer()
+                Button(action: onAirDrop) {
+                    Image(nsImage: ToolbarButton.airDropIcon(size: 15))
+                }
+                .help(ToolbarItem.airDrop.title)
+                .accessibilityLabel(ToolbarItem.airDrop.title)
+                .disabled(state.preview == nil)
                 Button(String(localized: "完成"), action: onFinish)
                     .keyboardShortcut(.defaultAction)
             }

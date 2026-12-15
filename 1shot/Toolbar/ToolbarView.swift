@@ -5,7 +5,7 @@ enum ToolbarItem: CaseIterable, Hashable {
     case rectangle, ellipse, arrow, pen, highlighter, text, counter, mosaic, spotlight, watermark
     case undo, redo
     case longScreenshot, ocr, translate, pin
-    case save, cancel, done
+    case airDrop, save, cancel, done
 
     var symbolName: String {
         switch self {
@@ -25,6 +25,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .pin: return "pin"
         case .undo: return "arrow.uturn.backward"
         case .redo: return "arrow.uturn.forward"
+        case .airDrop: return "airdrop" // 自绘
         case .save: return "square.and.arrow.down"
         case .cancel: return "xmark"
         case .done: return "checkmark"
@@ -49,6 +50,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .pin: return String(localized: "贴图到桌面")
         case .undo: return String(localized: "撤销")
         case .redo: return String(localized: "重做")
+        case .airDrop: return String(localized: "通过 AirDrop 发送")
         case .save: return String(localized: "保存")
         case .cancel: return String(localized: "取消")
         case .done: return String(localized: "完成")
@@ -74,6 +76,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         case .pin: return "⌘T"
         case .undo: return "⌘Z"
         case .redo: return "⇧⌘Z"
+        case .airDrop: return ""
         case .save: return "⌘S"
         case .cancel: return "Esc"
         case .done: return "Enter"
@@ -85,7 +88,7 @@ enum ToolbarItem: CaseIterable, Hashable {
         return [.ocr]
     }
 
-    var toolTip: String { String(localized: "\(title)（\(shortcutHint)）") }
+    var toolTip: String { shortcutHint.isEmpty ? title : String(localized: "\(title)（\(shortcutHint)）") }
 
     var isDrawingTool: Bool {
         switch self {
@@ -265,8 +268,29 @@ final class ToolbarButton: TipButton {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// SF Symbol；水印没有合适的符号，画三道斜线（模板图，跟随按钮颜色）。
+    /// AirDrop 的同心圆图标，贴图小按钮和工具栏共用。
+    static func airDropIcon(size: CGFloat) -> NSImage {
+        let image = NSImage(size: CGSize(width: size, height: size), flipped: false) { rect in
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            NSColor.black.set()
+            for radius in [0.18, 0.32, 0.46] {
+                let ring = NSBezierPath()
+                ring.lineWidth = size * 0.075
+                ring.lineCapStyle = .round
+                ring.appendArc(withCenter: center, radius: size * radius, startAngle: -60, endAngle: 240)
+                ring.stroke()
+            }
+            NSBezierPath(ovalIn: rect.insetBy(dx: size * 0.43, dy: size * 0.43)).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = ToolbarItem.airDrop.title
+        return image
+    }
+
+    /// SF Symbol 或自绘模板图，跟随按钮颜色。
     static func image(for item: ToolbarItem) -> NSImage? {
+        if item == .airDrop { return airDropIcon(size: 18) }
         if item == .watermark {
             let image = NSImage(size: CGSize(width: 18, height: 18), flipped: false) { rect in
                 NSColor.black.setStroke()

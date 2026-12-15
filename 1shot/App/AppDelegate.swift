@@ -86,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return true }
             let hasWindow = NSApp.windows.contains { $0.isVisible && $0.level == .normal }
             return isCapturing || overlay.isPresenting || LongScreenshotController.shared.isActive
-                || PinManager.shared.count > 0 || hasWindow
+                || AirDropShare.shared.isSharing || PinManager.shared.count > 0 || hasWindow
         }
         UpdateService.shared.start()
 
@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         CaptureCountdown.shared.cancel()
-        guard !isCapturing else {
+        guard !isCapturing, !AirDropShare.shared.isSharing else {
             Log.capture.notice("截图进行中，忽略快捷键")
             return
         }
@@ -233,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 快速贴图：截图进行中时贴当前选区，否则贴剪贴板内容（或最近一次截图）。
     func pinClipboard() {
         if overlay.isPresenting {
+            guard !AirDropShare.shared.isSharing else { return }
             if overlay.activeSelection != nil { overlay.pinToDesktop() }
             return
         }

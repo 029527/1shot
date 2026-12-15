@@ -129,7 +129,12 @@ final class PinWindow: NSPanel {
     var isEditing: Bool { editor?.isToolbarVisible == true }
 
     /// 原图 + 标注（没有标注时就是原图）。
-    var outputImage: CGImage { editor?.composedImage() ?? image }
+    var composedImage: CGImage? {
+        guard let editor else { return image }
+        return editor.composedImage()
+    }
+
+    var outputImage: CGImage { composedImage ?? image }
 
     static let minZoom: CGFloat = 0.1
     static let maxZoom: CGFloat = 5
@@ -238,6 +243,15 @@ final class PinWindow: NSPanel {
         pinView.showZoomBadge(String(localized: "已复制"))
     }
 
+    @objc func airDropImage(_ sender: Any?) {
+        // 合成失败时不能退回原图，否则可能泄露被马赛克遮住的内容。
+        guard let output = composedImage else {
+            Toast.shared.show(String(localized: "图片编码失败。"), near: frame)
+            return
+        }
+        AirDropShare.shared.share(output, near: frame)
+    }
+
     @objc func saveImage(_ sender: Any?) {
         let format = Preferences.imageFormat
         let panel = NSSavePanel()
@@ -290,6 +304,7 @@ final class PinWindow: NSPanel {
         }
         add(text == nil || editor?.hasAnnotations == true ? String(localized: "复制") : String(localized: "复制文字"), #selector(copyImage(_:)), "c")
         add(isEditing ? String(localized: "收起工具栏") : String(localized: "编辑标注"), #selector(toggleEditorAction(_:)), " ")
+        add(ToolbarItem.airDrop.title, #selector(airDropImage(_:)))
         add(String(localized: "另存为…"), #selector(saveImage(_:)), "s")
         menu.addItem(.separator())
         add(String(localized: "原始大小"), #selector(resetZoom(_:)), "0")
@@ -332,7 +347,7 @@ final class PinView: NSView, AnnotationHost {
     let controlsHost = PassthroughView()
     private let badge = NSTextField(labelWithString: "")
     private var badgeHide: DispatchWorkItem?
-    /// 光标移到贴图上时右上角出现的小按钮：编辑、复制、关闭。
+    /// 光标移到贴图上时右上角出现的小按钮：编辑、复制、AirDrop、关闭。
     let hoverBar = PinHoverBar()
     private var isMouseInside = false {
         didSet { if oldValue != isMouseInside { updateHoverBar() } }
@@ -562,7 +577,7 @@ final class PinView: NSView, AnnotationHost {
     }
 }
 
-/// 贴图右上角的小按钮条：编辑标注、复制、关闭。
+/// 贴图右上角的小按钮条：编辑标注、复制、AirDrop、关闭。
 final class PinHoverBar: NSView {
     static let buttonSize: CGFloat = 22
     static let padding: CGFloat = 3
@@ -570,14 +585,15 @@ final class PinHoverBar: NSView {
     /// 距离贴图右上角。
     static let inset: CGFloat = 6
     /// 比这还小的贴图不显示按钮（会盖住大半张图）。
-    static let minimumPinSize = CGSize(width: 110, height: 44)
+    static let minimumPinSize = CGSize(width: 112, height: 44)
 
     let editButton = PinHoverButton(symbol: "pencil", tip: String(localized: "编辑标注（空格）"))
     let copyButton = PinHoverButton(symbol: "doc.on.doc", tip: String(localized: "复制（⌘C）"))
+    let airDropButton = PinHoverButton(image: ToolbarButton.airDropIcon(size: 14), tip: ToolbarItem.airDrop.title)
     let closeButton = PinHoverButton(symbol: "xmark", tip: String(localized: "关闭（Esc）"))
 
     init() {
-        let buttons = [editButton, copyButton, closeButton]
+        let buttons = [editButton, copyButton, airDropButton, closeButton]
         let width = Self.padding * 2 + CGFloat(buttons.count) * Self.buttonSize + CGFloat(buttons.count - 1) * Self.spacing
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: Self.buttonSize + Self.padding * 2))
         wantsLayer = true
@@ -600,6 +616,8 @@ final class PinHoverBar: NSView {
         editButton.action = #selector(PinWindow.toggleEditorAction(_:))
         copyButton.target = pin
         copyButton.action = #selector(PinWindow.copyImage(_:))
+        airDropButton.target = pin
+        airDropButton.action = #selector(PinWindow.airDropImage(_:))
         closeButton.target = pin
         closeButton.action = #selector(PinWindow.closePin(_:))
     }
@@ -612,14 +630,19 @@ final class PinHoverBar: NSView {
 
 /// 贴图小按钮：深色底上的白色图标，悬停时变亮。
 final class PinHoverButton: TipButton {
-    init(symbol: String, tip: String) {
+    convenience init(symbol: String, tip: String) {
+        let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        self.init(image: NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?.withSymbolConfiguration(config),
+                  tip: tip)
+    }
+
+    init(image: NSImage?, tip: String) {
         super.init(frame: .zero)
         isBordered = false
         imagePosition = .imageOnly
         title = ""
         refusesFirstResponder = true
-        let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?.withSymbolConfiguration(config)
+        self.image = image
         contentTintColor = .white
         self.tip = tip
         setAccessibilityLabel(tip)

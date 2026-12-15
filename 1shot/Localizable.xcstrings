@@ -71,6 +71,26 @@
         }
       }
     },
+    "AirDrop 发送失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop failed to send the image"
+          }
+        }
+      }
+    },
+    "AirDrop 暂时不可用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop is currently unavailable"
+          }
+        }
+      }
+    },
     "C 复制颜色  ⇧ 切换格式": {
       "localizations": {
         "en": {
@@ -1923,6 +1943,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "General"
+          }
+        }
+      }
+    },
+    "通过 AirDrop 发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send via AirDrop"
           }
         }
       }

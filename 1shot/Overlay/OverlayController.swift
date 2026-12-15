@@ -29,7 +29,7 @@ final class OverlayController {
         [.mosaic, .spotlight, .watermark],
         [.undo, .redo],
         [.longScreenshot] + ToolbarItem.recognitionItems + [.pin],
-        [.save, .cancel, .done],
+        [.airDrop, .save, .cancel, .done],
     ])
     let annotations = AnnotationController()
 
@@ -261,6 +261,26 @@ final class OverlayController {
         hidePanels()
         endSession()
         OutputPipeline.deliver(image, anchor: anchor, scale: scale, forceCopy: quick)
+    }
+
+    /// 设备选择器不能被置顶遮罩挡住。暂时收起各屏遮罩，取消时保留选区和标注。
+    private func airDrop() {
+        commitPendingEdits()
+        guard let (image, anchor, scale) = composeImage(), let keyPanel = toolbar.window else { return }
+        let visiblePanels = panels.values.filter(\.isVisible)
+        visiblePanels.forEach { $0.orderOut(nil) }
+        NSCursor.arrow.set()
+        OutputPipeline.airDrop(image, anchor: anchor, scale: scale) { [weak self] sent in
+            guard let self, self.isPresenting else { return }
+            if sent {
+                self.model?.finish()
+                self.dismiss()
+            } else {
+                visiblePanels.forEach { $0.orderFrontRegardless() }
+                keyPanel.makeKeyAndOrderFront(nil)
+                self.updateCursor()
+            }
+        }
     }
 
     /// 另存为：关闭遮罩后弹出保存面板，同时复制到剪贴板。
@@ -585,7 +605,7 @@ final class OverlayController {
         toolbar.setEnabled(annotations.document.canUndo, for: .undo)
         toolbar.setEnabled(annotations.document.canRedo, for: .redo)
         toolbar.setEnabled(canStartLongScreenshot, for: .longScreenshot)
-        for item in [ToolbarItem.save, .pin, .done] {
+        for item in [ToolbarItem.airDrop, .save, .pin, .done] {
             toolbar.setEnabled(translation?.progress == nil, for: item)
         }
     }
@@ -877,6 +897,7 @@ extension OverlayController: OverlayViewDelegate {
 extension OverlayController: ToolbarViewDelegate {
     func toolbar(_ toolbar: ToolbarView, didClick item: ToolbarItem) {
         switch item {
+        case .airDrop: airDrop()
         case .save: saveAs()
         case .cancel: dismiss()
         case .done: finish()

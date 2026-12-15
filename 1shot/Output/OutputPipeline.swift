@@ -101,6 +101,15 @@ enum OutputPipeline {
         }
     }
 
+    /// 框选和长截图共用：发送美化后的 PNG，成功才将原图记入历史。
+    static func airDrop(_ image: CGImage, anchor: CGRect, scale: CGFloat, completion: @escaping (Bool) -> Void) {
+        let output = ImageDecorator.apply(image, decoration: Preferences.decoration, scale: scale)
+        AirDropShare.shared.share(output, near: anchor) { sent in
+            if sent { recordHistory(image, scale: scale) }
+            completion(sent)
+        }
+    }
+
     /// 只记入截图历史（贴图时用），编码在后台进行。
     static func recordHistory(_ image: CGImage, scale: CGFloat) {
         guard Preferences.keepHistory else { return }

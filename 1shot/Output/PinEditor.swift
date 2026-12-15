@@ -11,7 +11,7 @@ final class PinEditor: NSObject {
         [.mosaic, .spotlight, .watermark],
         [.undo, .redo],
         [.ocr],
-        [.save, .cancel, .done],
+        [.airDrop, .save, .cancel, .done],
     ]
 
     private weak var pin: PinWindow?
@@ -320,6 +320,9 @@ extension PinEditor: ToolbarViewDelegate {
         case .undo: undo(redo: false)
         case .redo: undo(redo: true)
         case .ocr: recognizeText()
+        case .airDrop:
+            pin?.airDropImage(nil)
+            return // 让系统的设备选择器保持焦点。
         case .save: pin?.saveImage(nil)
         case .cancel: pin?.close()
         case .done: copyAndHide()
